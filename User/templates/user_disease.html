@@ -1,0 +1,181 @@
+{% extends "user_base.html" %}
+
+{% block title %}Disease Class - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<section class="section-spacing">
+    <div class="container">
+        <div class="page-heading mb-4 text-center">
+            <h1>Disease Class</h1>
+            <p>Learn about the banana disease classes recognized by the system with clear visuals, structured information, and collapsible details.</p>
+        </div>
+
+        <div class="text-center mb-5">
+            <p class="disease-intro">Each disease card below includes a sample image, key symptoms, expanded causes, and prevention guidance in a user-friendly accordion layout.</p>
+        </div>
+
+        <div class="row gy-4">
+            <div class="col-lg-6">
+                <div class="glass-card disease-card p-4 h-100">
+                    <div class="disease-header">
+                        <img src="{{ url_for('user_bp.static', filename='images/moko_sample.jpg') }}" alt="Moko disease sample" class="disease-main-img">
+                    </div>
+                    <div class="disease-title-group text-center mb-4">
+                        <h3>Moko Disease</h3>
+                        <p class="disease-lead">A bacterial infection that attacks the vascular tissues of banana plants, causing yellowing, wilting, and leaf decay.</p>
+                    </div>
+
+                    <div class="accordion disease-accordion" id="mokoAccordion">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="mokoHeadingOne">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#mokoCollapseOne" aria-expanded="true" aria-controls="mokoCollapseOne">
+                                    Overview
+                                </button>
+                            </h2>
+                            <div id="mokoCollapseOne" class="accordion-collapse collapse show" aria-labelledby="mokoHeadingOne" data-bs-parent="#mokoAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>Moko Disease</strong> is caused by the soil-borne bacterium <em>Ralstonia solanacearum</em>. It enters through wounds or root damage and spreads through the plant’s vascular system, disrupting water and nutrient transport.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="mokoHeadingTwo">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#mokoCollapseTwo" aria-expanded="false" aria-controls="mokoCollapseTwo">
+                                    Symptoms
+                                </button>
+                            </h2>
+                            <div id="mokoCollapseTwo" class="accordion-collapse collapse" aria-labelledby="mokoHeadingTwo" data-bs-parent="#mokoAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Yellowing and drooping of younger leaves</li>
+                                        <li>Wilting with a collapsed appearance</li>
+                                        <li>Brown streaks inside the pseudostem</li>
+                                        <li>Rapid leaf decay and premature fruit loss</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="mokoHeadingThree">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#mokoCollapseThree" aria-expanded="false" aria-controls="mokoCollapseThree">
+                                    Cause & Risk Factors
+                                </button>
+                            </h2>
+                            <div id="mokoCollapseThree" class="accordion-collapse collapse" aria-labelledby="mokoHeadingThree" data-bs-parent="#mokoAccordion">
+                                <div class="accordion-body">
+                                    <p>The disease is primarily caused by a bacterial pathogen that survives in soil and water. Common risk factors include:</p>
+                                    <ul>
+                                        <li>Contaminated soil and irrigation water</li>
+                                        <li>Infected planting material and suckers</li>
+                                        <li>Poor sanitation of tools, boots, and equipment</li>
+                                        <li>Warm, wet soil conditions and root injury</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="mokoHeadingFour">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#mokoCollapseFour" aria-expanded="false" aria-controls="mokoCollapseFour">
+                                    Prevention & Management
+                                </button>
+                            </h2>
+                            <div id="mokoCollapseFour" class="accordion-collapse collapse" aria-labelledby="mokoHeadingFour" data-bs-parent="#mokoAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Use certified disease-free planting material.</li>
+                                        <li>Disinfect tools, machinery, and footwear regularly.</li>
+                                        <li>Improve drainage and avoid overwatering.</li>
+                                        <li>Remove and destroy infected plants immediately.</li>
+                                        <li>Maintain field hygiene and limit movement between plots.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="glass-card disease-card p-4 h-100">
+                    <div class="disease-header">
+                        <img src="{{ url_for('user_bp.static', filename='images/panama_sample.jpg') }}" alt="Panama disease sample" class="disease-main-img">
+                    </div>
+                    <div class="disease-title-group text-center mb-4">
+                        <h3>Panama Disease</h3>
+                        <p class="disease-lead">A destructive fungal wilt that attacks banana roots and stems, causing systematic yellowing and permanent crop loss.</p>
+                    </div>
+
+                    <div class="accordion disease-accordion" id="panamaAccordion">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="panamaHeadingOne">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#panamaCollapseOne" aria-expanded="true" aria-controls="panamaCollapseOne">
+                                    Overview
+                                </button>
+                            </h2>
+                            <div id="panamaCollapseOne" class="accordion-collapse collapse show" aria-labelledby="panamaHeadingOne" data-bs-parent="#panamaAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>Panama Disease</strong> is caused by the soil-borne fungus <em>Fusarium oxysporum</em> f. sp. <em>cubense</em>, especially Tropical Race 4 (TR4). It blocks the plant’s vascular system and can persist in soil for decades.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="panamaHeadingTwo">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panamaCollapseTwo" aria-expanded="false" aria-controls="panamaCollapseTwo">
+                                    Symptoms
+                                </button>
+                            </h2>
+                            <div id="panamaCollapseTwo" class="accordion-collapse collapse" aria-labelledby="panamaHeadingTwo" data-bs-parent="#panamaAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Yellowing of older leaves starting at the margins</li>
+                                        <li>Wilting and drooping of the entire plant</li>
+                                        <li>Dark discoloration in the vascular bundles</li>
+                                        <li>Splitting or rotting of the pseudostem base</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="panamaHeadingThree">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panamaCollapseThree" aria-expanded="false" aria-controls="panamaCollapseThree">
+                                    Cause & Risk Factors
+                                </button>
+                            </h2>
+                            <div id="panamaCollapseThree" class="accordion-collapse collapse" aria-labelledby="panamaHeadingThree" data-bs-parent="#panamaAccordion">
+                                <div class="accordion-body">
+                                    <p>The pathogen spreads through infested soil, water, planting materials, and tools. Key risk factors include:</p>
+                                    <ul>
+                                        <li>Contaminated soil or planting stock</li>
+                                        <li>Poor farm hygiene and shared equipment</li>
+                                        <li>Water movement between fields</li>
+                                        <li>Root injury and compacted, wet soils</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="panamaHeadingFour">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panamaCollapseFour" aria-expanded="false" aria-controls="panamaCollapseFour">
+                                    Prevention & Management
+                                </button>
+                            </h2>
+                            <div id="panamaCollapseFour" class="accordion-collapse collapse" aria-labelledby="panamaHeadingFour" data-bs-parent="#panamaAccordion">
+                                <div class="accordion-body">
+                                    <ul>
+                                        <li>Choose resistant banana varieties when available.</li>
+                                        <li>Use clean certified planting material.</li>
+                                        <li>Sanitize tools, boots, and machinery between fields.</li>
+                                        <li>Restrict movement of soil, water, and plant material.</li>
+                                        <li>Improve drainage and avoid waterlogged conditions.</li>
+                                        <li>Quarantine and remove severely infected plants.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

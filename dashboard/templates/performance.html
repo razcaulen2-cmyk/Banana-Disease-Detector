@@ -1,0 +1,813 @@
+{% extends "base.html" %}
+
+{% block title %}Performance - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<div class="home-hero">
+    <div class="hero-left">
+        <div class="hero-badge">
+            <i class="fas fa-chart-line"></i>
+            Real Model Evaluation
+        </div>
+        <h1 class="hero-title">Performance Overview</h1>
+        <p class="hero-subtitle">
+            This page shows the latest real training metrics, 80/20 dataset split details, feature count, and confusion matrix from the current saved model.
+        </p>
+    </div>
+
+    <div class="hero-right">
+        <div class="viz-switcher-card">
+            <label class="viz-switcher-label">Latest Status</label>
+            <div class="stats-grid" style="grid-template-columns: 1fr; margin-bottom: 0;">
+                <div class="overview-stat-card stat-total">
+                    <div class="stat-icon"><i class="fas fa-brain"></i></div>
+                    <div class="stat-meta">
+                        <span class="stat-label">Model Status</span>
+                        <h3>{% if accuracy is not none %}Trained{% else %}No Data{% endif %}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card section-container">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-layer-group"></i>
+            <span>Visualizations</span>
+        </div>
+        <span class="panel-chip">Page Selection</span>
+    </div>
+    <div class="panel-body">
+        <div class="form-group">
+            <label for="performanceViewSelect" class="form-label">Choose a view</label>
+            <select id="performanceViewSelect" class="form-select">
+                <option value="overview">Overview</option>
+                <option value="visualizations">Visualizations</option>
+                <option value="feature_importance">Feature Importance</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+{% if accuracy is not none %}
+<div id="overviewSection" class="view-section active">
+<div class="stats-grid mb-4">
+    <div class="overview-stat-card stat-healthy">
+        <div class="stat-icon"><i class="fas fa-bullseye"></i></div>
+        <div class="stat-meta">
+            <span class="stat-label">Accuracy</span>
+            <h3>{{ "%.2f"|format(accuracy * 100) }}%</h3>
+        </div>
+    </div>
+
+    <div class="overview-stat-card stat-moko">
+        <div class="stat-icon"><i class="fas fa-crosshairs"></i></div>
+        <div class="stat-meta">
+            <span class="stat-label">Precision</span>
+            <h3>{{ "%.2f"|format(precision * 100) }}%</h3>
+        </div>
+    </div>
+
+    <div class="overview-stat-card stat-panama">
+        <div class="stat-icon"><i class="fas fa-repeat"></i></div>
+        <div class="stat-meta">
+            <span class="stat-label">Recall</span>
+            <h3>{{ "%.2f"|format(recall * 100) }}%</h3>
+        </div>
+    </div>
+
+    <div class="overview-stat-card stat-total">
+        <div class="stat-icon"><i class="fas fa-award"></i></div>
+        <div class="stat-meta">
+            <span class="stat-label">F1-score</span>
+            <h3>{{ "%.2f"|format(f1_score * 100) }}%</h3>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card section-container mb-4">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-layer-group"></i>
+            <span>Per-Class Metrics</span>
+        </div>
+        <span class="panel-chip">Healthy / Moko / Panama</span>
+    </div>
+    <div class="panel-body">
+        {% if per_class_metrics %}
+        <div class="table-responsive">
+            <table class="table per-class-metrics-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Class</th>
+                        <th>Precision</th>
+                        <th>Recall</th>
+                        <th>F1-score</th>
+                        <th>Support</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for metric in per_class_metrics %}
+                    <tr>
+                        <td>{{ metric['class'] }}</td>
+                        <td>{{ "%.2f"|format(metric['precision'] * 100) }}%</td>
+                        <td>{{ "%.2f"|format(metric['recall'] * 100) }}%</td>
+                        <td>{{ "%.2f"|format(metric['f1_score'] * 100) }}%</td>
+                        <td>{{ metric['support'] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-small-state">
+            <i class="fas fa-info-circle"></i>
+            <p>No per-class metrics are available yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="dashboard-grid section-container performance-grid-two">
+    <div class="panel-card inner-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-database"></i>
+                <span>Dataset Split Details</span>
+            </div>
+            <span class="panel-chip">80 / 20 Split</span>
+        </div>
+        <div class="panel-body">
+            <div class="performance-metric-stack">
+                <div class="performance-metric-box">
+                    <span class="performance-metric-label">Original Total Images</span>
+                    <strong>{{ original_total }}</strong>
+                </div>
+
+                <div class="performance-metric-box">
+                    <span class="performance-metric-label">Original Train Images (80%)</span>
+                    <strong>{{ original_train_count }}</strong>
+                </div>
+
+                <div class="performance-metric-box">
+                    <span class="performance-metric-label">Original Test Images (20%)</span>
+                    <strong>{{ original_test_count }}</strong>
+                </div>
+
+                <div class="performance-metric-box">
+                    <span class="performance-metric-label">Augmented Train Samples</span>
+                    <strong>{{ augmented_train_count }}</strong>
+                </div>
+
+                <div class="performance-metric-box">
+                    <span class="performance-metric-label">Unseen Test Samples</span>
+                    <strong>{{ test_count }}</strong>
+                </div>
+
+                <div class="performance-metric-box">
+                    <span class="performance-metric-label">Feature Count</span>
+                    <strong>{{ feature_count }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-card inner-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-table-cells-large"></i>
+                <span>Confusion Matrix</span>
+            </div>
+            <span class="panel-chip">Latest Result</span>
+        </div>
+        <div class="panel-body">
+            {% if cm_url %}
+            <div class="confusion-wrap">
+                <img src="{{ cm_url }}" alt="Confusion Matrix" class="img-fluid confusion-img">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-image"></i>
+                <p>No confusion matrix available.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="panel-card section-container mt-4">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-file-lines"></i>
+            <span>Classification Report</span>
+        </div>
+        <span class="panel-chip">Detailed Metrics</span>
+    </div>
+    <div class="panel-body">
+        {% if classification_report %}
+        <pre class="report-box">{{ classification_report }}</pre>
+        {% else %}
+        <div class="empty-small-state">
+            <i class="fas fa-circle-info"></i>
+            <p>No classification report found yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+</div>
+
+<div id="visualizationsSection" class="view-section">
+    <div class="panel-card section-container">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-chart-bar"></i>
+                <span>SVM Performance Metrics</span>
+            </div>
+            <span class="panel-chip">Classification Accuracy</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                <strong>Answers Problem #1 & #2:</strong> This chart demonstrates the accuracy, precision, recall, and F1-score metrics that prove how effectively the SVM technique distinguishes between Healthy, Moko, and Panama disease. The per-class breakdown shows the model's performance on each disease category individually.
+            </p>
+            {% if svm_performance_url %}
+            <div class="viz-image-container">
+                <img src="{{ svm_performance_url }}" alt="SVM Performance Metrics" class="viz-image">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-chart-bar"></i>
+                <p>SVM performance metrics not yet generated. Train the model to see this chart.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="panel-card section-container mt-4">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-flask"></i>
+                <span>Feature Extraction Effectiveness</span>
+            </div>
+            <span class="panel-chip">HSV + K-Means Analysis</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                <strong>Answers Problem #3:</strong> This chart provides quantitative evidence of how effective the HSV color-space transformation combined with K-Means clustering is at extracting discriminative features. The effectiveness scores show the quality of color conversion, cluster separation, feature discrimination power, and disease pattern capture.
+            </p>
+            {% if feature_extraction_url %}
+            <div class="viz-image-container">
+                <img src="{{ feature_extraction_url }}" alt="Feature Extraction Effectiveness" class="viz-image">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-flask"></i>
+                <p>Feature extraction effectiveness analysis not yet generated. Train the model to see this chart.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="panel-card section-container mt-4">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-chart-area"></i>
+                <span>Dataset Separation</span>
+            </div>
+            <span class="panel-chip">Training vs Validation</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                Visual breakdown of the 80/20 train/test split and the effect of data augmentation on training samples. This shows how the dataset was prepared to prevent overfitting and ensure robust model validation.
+            </p>
+            {% if dataset_split_url %}
+            <div class="viz-image-container">
+                <img src="{{ dataset_split_url }}" alt="Dataset Split Chart" class="viz-image">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-chart-bar"></i>
+                <p>Dataset split visualization not yet generated. Train the model to see this chart.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="panel-card section-container mt-4">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-droplet"></i>
+                <span>Image Transformation Pipeline</span>
+            </div>
+            <span class="panel-chip">Feature Extraction Visualization</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                Shows the transformation pipeline applied to banana leaf images: RGB color space → HSV color transformation → K-Means clustering segmentation. This pipeline extracts disease-relevant color and texture features from each image.
+            </p>
+            {% if transformation_pipeline_url %}
+            <div class="viz-image-container">
+                <img src="{{ transformation_pipeline_url }}" alt="Image Transformation Pipeline" class="viz-image">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-images"></i>
+                <p>Transformation pipeline visualization not yet generated. Train the model to see this visualization.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="panel-card section-container mt-4">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-project-diagram"></i>
+                <span>Feature Space (PCA)</span>
+            </div>
+            <span class="panel-chip">Class Separability</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                This chart visualizes how Healthy, Moko, and Panama samples are positioned in a PCA feature space. It highlights clustering and separation quality for the classifier.
+            </p>
+            {% if feature_space_url %}
+            <div class="viz-image-container">
+                <img src="{{ feature_space_url }}" alt="Feature Space PCA" class="viz-image">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-project-diagram"></i>
+                <p>Feature space visualization not yet generated. Train the model to see this visualization.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="panel-card section-container mt-4">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-chart-simple"></i>
+                <span>Feature Difference & Primary Comparison</span>
+            </div>
+            <span class="panel-chip">Disease Feature Analysis</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                These visuals compare Moko and Panama feature distributions and highlight the most discriminative primary features used by the model.
+            </p>
+            {% if feature_diff_url %}
+            <div class="viz-image-container">
+                <img src="{{ feature_diff_url }}" alt="Feature Difference" class="viz-image">
+            </div>
+            {% else %}
+            <div class="empty-small-state">
+                <i class="fas fa-chart-simple"></i>
+                <p>Feature difference visualization not yet generated. Train the model to see this visualization.</p>
+            </div>
+            {% endif %}
+
+            {% if primary_feature_url %}
+            <div class="viz-image-container mt-4">
+                <img src="{{ primary_feature_url }}" alt="Primary Feature Comparison" class="viz-image">
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="insight-banner mt-4">
+        <div class="insight-icon">
+            <i class="fas fa-lightbulb"></i>
+        </div>
+        <div>
+            <strong>Key Insights for Defense:</strong>
+            These analytics directly address your research problems by providing quantitative evidence of SVM effectiveness (Problem #1 & #2) and HSV + K-Means feature extraction quality (Problem #3). The metrics prove that your approach successfully distinguishes disease types with high accuracy.
+        </div>
+    </div>
+</div>
+
+<div id="featureImportanceSection" class="view-section">
+    <div class="panel-card section-container">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-ranking-star"></i>
+                <span>Feature Importance & Ablation Study</span>
+            </div>
+            <span class="panel-chip">Variant Comparison</span>
+        </div>
+        <div class="panel-body">
+            <p class="section-text">
+                Compare each feature set's contribution to the final model. The best variant highlights which features helped the classifier generalize most effectively.
+            </p>
+        </div>
+    </div>
+
+    {% if best_variant_name and variants %}
+    <div class="panel-card section-container">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-table-cells-large"></i>
+                <span>Variant Performance Comparison</span>
+            </div>
+            <span class="panel-chip">Ablation Results</span>
+        </div>
+        <div class="panel-body feature-table-wrap">
+            <table class="table feature-importance-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Variant</th>
+                        <th>Feature Groups</th>
+                        <th>Feature Count</th>
+                        <th>Accuracy</th>
+                        <th>Precision</th>
+                        <th>Recall</th>
+                        <th>F1-score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for variant_name, item in variants.items() %}
+                    <tr class="{% if variant_name == best_variant_name %}best-variant-row{% endif %}">
+                        <td>
+                            <div class="variant-name-wrap">
+                                <strong>{{ variant_name }}</strong>
+                                {% if variant_name == best_variant_name %}
+                                <span class="best-pill">Best</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="feature-group-badges">
+                                {% for group in item.groups %}
+                                <span class="feature-group-chip">{{ group }}</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td>{{ item.feature_count }}</td>
+                        <td>{{ "%.4f"|format(item.accuracy) }}</td>
+                        <td>{{ "%.4f"|format(item.precision) }}</td>
+                        <td>{{ "%.4f"|format(item.recall) }}</td>
+                        <td><strong>{{ "%.4f"|format(item.f1_score) }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="dashboard-grid section-container feature-grid-two">
+        {% for variant_name, item in variants.items() %}
+        <div class="panel-card inner-panel feature-card">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-microscope"></i>
+                    <span>{{ variant_name }}</span>
+                </div>
+                {% if variant_name == best_variant_name %}
+                <span class="panel-chip best-chip">Top Variant</span>
+                {% else %}
+                <span class="panel-chip">Variant</span>
+                {% endif %}
+            </div>
+            <div class="panel-body">
+                <div class="feature-card-metrics">
+                    <div class="feature-metric-box">
+                        <span class="feature-metric-label">Accuracy</span>
+                        <strong>{{ "%.4f"|format(item.accuracy) }}</strong>
+                    </div>
+                    <div class="feature-metric-box">
+                        <span class="feature-metric-label">Precision</span>
+                        <strong>{{ "%.4f"|format(item.precision) }}</strong>
+                    </div>
+                    <div class="feature-metric-box">
+                        <span class="feature-metric-label">Recall</span>
+                        <strong>{{ "%.4f"|format(item.recall) }}</strong>
+                    </div>
+                    <div class="feature-metric-box">
+                        <span class="feature-metric-label">F1-score</span>
+                        <strong>{{ "%.4f"|format(item.f1_score) }}</strong>
+                    </div>
+                </div>
+                <div class="feature-section-block">
+                    <span class="feature-block-label">Feature Groups Used</span>
+                    <div class="feature-group-badges mt-2">
+                        {% for group in item.groups %}
+                        <span class="feature-group-chip">{{ group }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="feature-section-block">
+                    <span class="feature-block-label">Confusion Matrix</span>
+                    {% if confusion_urls.get(variant_name) %}
+                    <div class="confusion-preview-wrap">
+                        <img src="{{ confusion_urls.get(variant_name) }}" alt="{{ variant_name }} confusion matrix" class="img-fluid confusion-preview-img">
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="feature-section-block">
+                    <span class="feature-block-label">Classification Report</span>
+                    <pre class="feature-report-box">{{ item.classification_report }}</pre>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="panel-card section-container">
+        <div class="panel-body empty-state-panel">
+            <div class="train-empty-icon"><i class="fas fa-chart-bar"></i></div>
+            <h4>No ablation study results found yet</h4>
+            <p>
+                Train the production model first, then run the ablation study from the Train page to populate this analysis dashboard.
+            </p>
+            <a href="{{ url_for('training.index') }}" class="quick-action-btn quick-train empty-link-btn">
+                <i class="fas fa-rocket"></i>
+                <div>
+                    <strong>Go to Train Page</strong>
+                    <span>Run model training and ablation study</span>
+                </div>
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="insight-banner mt-4">
+    <div class="insight-icon">
+        <i class="fas fa-lightbulb"></i>
+    </div>
+    <div>
+        <strong>Note:</strong>
+        These values come from the latest real training run, not from hardcoded placeholder values.
+    </div>
+</div>
+
+{% else %}
+<div class="panel-card section-container">
+    <div class="panel-body empty-state-panel">
+        <div class="empty-state-icon"><i class="fas fa-chart-line"></i></div>
+        <h4>No Real Training Metrics Yet</h4>
+        <p>
+            Train the model first so the system can save real performance metrics, confusion matrix, and dataset split information.
+        </p>
+        <a href="{{ url_for('training.index') }}" class="quick-action-btn quick-train empty-link-btn">
+            <i class="fas fa-rocket"></i>
+            <div>
+                <strong>Go to Train Page</strong>
+                <span>Train the model now</span>
+            </div>
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<style>
+    .performance-grid-two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .performance-metric-stack {
+        display: grid;
+        gap: 14px;
+    }
+
+    .performance-metric-box {
+        background: #f7faf8;
+        border: 1px solid var(--border-color);
+        border-radius: 18px;
+        padding: 16px 18px;
+    }
+
+    .performance-metric-label {
+        display: block;
+        font-size: 0.8rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-text);
+        margin-bottom: 6px;
+    }
+
+    .performance-metric-box strong {
+        font-size: 1.5rem;
+        color: var(--dark-text);
+        line-height: 1;
+    }
+
+    .confusion-wrap {
+        border-radius: 18px;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid var(--border-color);
+        padding: 12px;
+    }
+
+    .confusion-img {
+        width: 100%;
+        display: block;
+        border-radius: 12px;
+    }
+
+    .report-box {
+        margin: 0;
+        padding: 16px;
+        border-radius: 16px;
+        background: #f7faf8;
+        border: 1px solid var(--border-color);
+        color: var(--dark-text);
+        font-size: 0.84rem;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .empty-state-panel {
+        min-height: 360px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+    }
+
+    .empty-state-icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+        background: #eef8f1;
+        color: var(--primary-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.6rem;
+    }
+
+    .empty-small-state {
+        min-height: 160px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: var(--muted-text);
+        gap: 10px;
+    }
+
+    .empty-link-btn {
+        max-width: 320px;
+        width: 100%;
+        justify-content: flex-start;
+        text-align: left;
+        border: none;
+    }
+
+    .view-section {
+        display: none;
+    }
+
+    .view-section.active {
+        display: block;
+    }
+
+    .split-detail-grid,
+    .feature-highlight-list {
+        display: grid;
+        gap: 16px;
+    }
+
+    .split-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .split-card,
+    .feature-highlight-item {
+        border: 1px solid var(--border-color);
+        border-radius: 18px;
+        padding: 18px;
+        background: #fff;
+    }
+
+    .split-card strong,
+    .feature-highlight-item strong {
+        display: block;
+        font-size: 1.2rem;
+        margin-bottom: 8px;
+        color: var(--dark-text);
+    }
+
+    .section-text {
+        margin-bottom: 20px;
+        color: var(--muted-text);
+        line-height: 1.7;
+    }
+
+    .feature-card-metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    .feature-metric-box {
+        background: #f7faf8;
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 14px 16px;
+    }
+
+    .feature-block-label {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 10px;
+        color: var(--dark-text);
+    }
+
+    .feature-report-box {
+        margin: 0;
+        padding: 14px;
+        background: #fbfcfd;
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        line-height: 1.6;
+        overflow-x: auto;
+        white-space: pre-wrap;
+    }
+
+    .feature-group-chip {
+        display: inline-flex;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        background: #eef7f4;
+        color: var(--dark-text);
+        margin-bottom: 4px;
+    }
+
+    .confusion-preview-wrap {
+        border-radius: 18px;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid var(--border-color);
+        padding: 12px;
+    }
+
+    .confusion-preview-img {
+        width: 100%;
+        display: block;
+        border-radius: 12px;
+    }
+
+    .viz-image-container {
+        border-radius: 18px;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid var(--border-color);
+        padding: 16px;
+        margin-top: 16px;
+    }
+
+    .viz-image {
+        width: 100%;
+        display: block;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    @media (max-width: 992px) {
+        .performance-grid-two {
+            grid-template-columns: 1fr;
+        }
+
+        .split-detail-grid,
+        .feature-highlight-list,
+        .feature-card-metrics,
+        .feature-grid-two {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const viewSelect = document.getElementById('performanceViewSelect');
+        const sections = {
+            overview: document.getElementById('overviewSection'),
+            visualizations: document.getElementById('visualizationsSection'),
+            feature_importance: document.getElementById('featureImportanceSection')
+        };
+
+        function showSection(name) {
+            Object.keys(sections).forEach(key => {
+                sections[key].classList.toggle('active', key === name);
+            });
+        }
+
+        if (viewSelect) {
+            viewSelect.addEventListener('change', function() {
+                showSection(this.value);
+            });
+        }
+    });
+</script>
+{% endblock %}

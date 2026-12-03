@@ -1,0 +1,49 @@
+{% extends "user_base.html" %}
+
+{% block title %}Home - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<section class="hero-home">
+    <div class="container">
+        <div class="hero-home-content text-center">
+            <span class="hero-badge">Smart Banana Leaf Analysis</span>
+            <h1 class="hero-title">Moko & Panama Banana Leaf Disease Classifier</h1>
+            <p class="hero-text">
+                Upload banana leaf images and let the system help identify possible diseases quickly and clearly.
+            </p>
+
+            <div class="row g-4 mt-4 justify-content-center">
+                <div class="col-md-6 col-lg-4">
+                    <a href="{{ url_for('user_bp.classification') }}" class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-image"></i>
+                        </div>
+                        <h3>Classification</h3>
+                        <p>Test banana leaves using image upload for analysis.</p>
+                    </a>
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <a href="{{ url_for('user_bp.diseases') }}" class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-notes-medical"></i>
+                        </div>
+                        <h3>Disease Class</h3>
+                        <p>Learn the disease classes recognized by the system.</p>
+                    </a>
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <a href="{{ url_for('user_bp.about') }}" class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-user-circle"></i>
+                        </div>
+                        <h3>About Creator</h3>
+                        <p>See the developer and project details.</p>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

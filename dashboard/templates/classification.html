@@ -1,0 +1,795 @@
+{% extends "base.html" %}
+
+{% block title %}Classification - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<div class="home-hero">
+    <div class="hero-left">
+        <div class="hero-badge">
+            <i class="fas fa-microscope"></i>
+            Upload Detection Workspace
+        </div>
+        <h1 class="hero-title">Leaf Disease Classification</h1>
+        <p class="hero-subtitle">
+            Upload a banana leaf image, let the system validate the leaf region, and review the prediction together with the full processing pipeline.
+        </p>
+    </div>
+
+    <div class="hero-right">
+        <div class="viz-switcher-card">
+            <label class="viz-switcher-label">Quick Summary</label>
+            <div class="classification-hero-stack">
+                <div class="performance-mini-stat">
+                    <span>Mode</span>
+                    <strong>Single Image Analysis</strong>
+                </div>
+                <div class="performance-mini-stat">
+                    <span>Workflow</span>
+                    <strong>Input → Detect → Preprocess → Segment → Predict</strong>
+                </div>
+                <div class="performance-mini-stat">
+                    <span>Output</span>
+                    <strong>Prediction, Confidence, Pipeline View</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card section-container">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-sliders"></i>
+            <span>Classification Workspace</span>
+        </div>
+        <span class="panel-chip">Detection Console</span>
+    </div>
+
+    <div class="panel-body">
+        <ul class="nav nav-pills classification-nav-pills mb-4" id="classificationTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="classify-tab" data-bs-toggle="tab" data-bs-target="#classify-panel" type="button" role="tab">
+                    <i class="fas fa-vial me-2"></i>Classification
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pipeline-tab" data-bs-toggle="tab" data-bs-target="#pipeline-panel" type="button" role="tab">
+                    <i class="fas fa-diagram-project me-2"></i>Processing Pipeline
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="classificationTabsContent">
+            <div class="tab-pane fade show active" id="classify-panel" role="tabpanel" aria-labelledby="classify-tab">
+                <div class="dashboard-grid classification-grid-two section-container">
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-cloud-arrow-up"></i>
+                                <span>Input Source</span>
+                            </div>
+                            <span class="panel-chip">Image Entry</span>
+                        </div>
+                        <div class="panel-body">
+                            <p class="panel-note">
+                                Choose a banana leaf image from your device. The system will validate the leaf region and classify the disease from your upload.
+                            </p>
+
+                            <form method="POST" enctype="multipart/form-data" class="classification-form-shell" id="classificationForm">
+                                <div class="upload-section">
+                                    <div class="classification-input-group">
+                                        <label for="file" class="form-label">Banana leaf image</label>
+                                        <input class="form-control modern-input" type="file" id="file" name="file" accept="image/*">
+                                        <div class="form-text">Supported formats: JPG, JPEG, PNG</div>
+                                    </div>
+                                </div>
+
+                                <div class="classification-action-row">
+                                    <button type="submit" class="quick-action-btn quick-train classification-submit-btn">
+                                        <i class="fas fa-magnifying-glass"></i>
+                                        <div>
+                                            <strong>Detect and Classify</strong>
+                                            <span>Validate the leaf first, then generate the disease prediction</span>
+                                        </div>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-eye"></i>
+                                <span>Preview</span>
+                            </div>
+                            <span class="panel-chip">Image Preview</span>
+                        </div>
+                        <div class="panel-body">
+                            {% if processing_images and processing_images.original %}
+                                <div class="classification-preview-shell">
+                                    <div class="preview-stage-card">
+                                        <img src="{{ processing_images.original }}" alt="Uploaded Image" class="img-fluid">
+                                        <div class="single-preview-label">Uploaded image</div>
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div id="classificationEmptyState" class="classification-empty-state">
+                                    <div class="classification-empty-icon"><i class="fas fa-image"></i></div>
+                                    <h6>No image selected yet</h6>
+                                    <p>Pick an image to preview it here before classification.</p>
+                                </div>
+
+                                <div id="classificationImagePreview" class="classification-preview-shell" style="display:none;">
+                                    <div class="preview-stage-card">
+                                        <img id="classificationPreviewImg" src="" alt="Preview Image" class="img-fluid">
+                                        <div class="single-preview-label">Selected image</div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                {% if leaf_detected is not none %}
+                <div class="panel-card section-container">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fas fa-circle-info"></i>
+                            <span>Leaf Validation</span>
+                        </div>
+                        <span class="panel-chip">Status Check</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="leaf-status-shell {% if leaf_detected %}leaf-status-yes{% else %}leaf-status-no{% endif %}">
+                            <div class="leaf-status-icon">
+                                {% if leaf_detected %}
+                                    <i class="fas fa-circle-check"></i>
+                                {% else %}
+                                    <i class="fas fa-circle-xmark"></i>
+                                {% endif %}
+                            </div>
+                            <div class="leaf-status-content">
+                                <span class="leaf-status-label">Leaf Detection</span>
+                                <h3>{% if leaf_detected %}Banana leaf confirmed{% else %}Leaf not confirmed{% endif %}</h3>
+                                <p>
+                                    {% if leaf_detected %}
+                                        A likely banana leaf contour was detected, so the system proceeded to preprocessing, segmentation, and prediction.
+                                    {% else %}
+                                        The uploaded image did not provide a clear banana leaf region. Try using a sharper and more centered leaf image.
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if result %}
+                <div class="panel-card section-container classification-result-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fas fa-microscope"></i>
+                            <span>Prediction Result</span>
+                        </div>
+                        <span class="panel-chip">Final Output</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="classification-result-shell
+                            {% if result.prediction == 'Healthy' %}result-healthy
+                            {% elif result.prediction == 'Moko' %}result-moko
+                            {% elif result.prediction == 'Panama' %}result-panama
+                            {% else %}result-uncertain{% endif %}">
+                            <div class="classification-result-icon">
+                                {% if result.prediction == 'Healthy' %}
+                                    <i class="fas fa-leaf"></i>
+                                {% elif result.prediction == 'Moko' %}
+                                    <i class="fas fa-virus"></i>
+                                {% elif result.prediction == 'Panama' %}
+                                    <i class="fas fa-biohazard"></i>
+                                {% else %}
+                                    <i class="fas fa-circle-question"></i>
+                                {% endif %}
+                            </div>
+                            <div class="classification-result-content">
+                                <span class="result-label">Predicted Class</span>
+                                <h2>{{ result.prediction }}</h2>
+                                <p class="result-support-text">
+                                    {% if result.confidence is not none %}
+                                        Confidence score: <strong>{{ "%.2f"|format(result.confidence) }}%</strong>
+                                    {% else %}
+                                        Confidence score unavailable
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-grid classification-feature-grid mt-4">
+                            <div class="panel-card inner-panel">
+                                <div class="panel-header">
+                                    <div class="panel-title">
+                                        <i class="fas fa-list-check"></i>
+                                        <span>Prediction Summary</span>
+                                    </div>
+                                    <span class="panel-chip">Extracted Data</span>
+                                </div>
+                                <div class="panel-body">
+                                    <div class="classification-metric-list">
+                                        <div class="metric-mini-box">
+                                            <span>Predicted Label</span>
+                                            <strong>{{ result.prediction }}</strong>
+                                        </div>
+
+                                        <div class="metric-mini-box">
+                                            <span>Confidence</span>
+                                            <strong>
+                                                {% if result.confidence is not none %}
+                                                    {{ "%.2f"|format(result.confidence) }}%
+                                                {% else %}
+                                                    N/A
+                                                {% endif %}
+                                            </strong>
+                                        </div>
+
+                                        <div class="metric-mini-box">
+                                            <span>Total Features</span>
+                                            <strong>{{ result.features_count }}</strong>
+                                        </div>
+
+                                        <div class="metric-mini-box">
+                                            <span>Leaf Detected</span>
+                                            <strong>{% if leaf_detected %}Yes{% else %}No{% endif %}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="insight-banner mt-4" style="margin-bottom: 0;">
+                            <div class="insight-icon">
+                                <i class="fas fa-lightbulb"></i>
+                            </div>
+                            <div>
+                                <strong>Interpretation:</strong>
+                                {% if result.prediction == 'Uncertain' %}
+                                    The image passed basic leaf detection, but the model confidence was not strong enough for a reliable disease decision. Retake the image with better focus, lighting, and leaf framing.
+                                {% else %}
+                                    The result is only produced after the system confirms a likely banana leaf region and completes preprocessing and segmentation.
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade" id="pipeline-panel" role="tabpanel" aria-labelledby="pipeline-tab">
+                {% if processing_images %}
+                <div class="dashboard-grid classification-pipeline-grid section-container">
+                    {% if processing_images.original %}
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-image"></i>
+                                <span>Original Image</span>
+                            </div>
+                            <span class="panel-chip">Step 1</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="pipeline-image-card">
+                                <img src="{{ processing_images.original }}" class="img-fluid" alt="Original Image">
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if processing_images.detected_leaf %}
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-crosshairs"></i>
+                                <span>Leaf Detection</span>
+                            </div>
+                            <span class="panel-chip">Step 2</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="pipeline-image-card">
+                                <img src="{{ processing_images.detected_leaf }}" class="img-fluid" alt="Leaf Detection">
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if processing_images.preprocessed %}
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-wand-magic-sparkles"></i>
+                                <span>Preprocessed Image</span>
+                            </div>
+                            <span class="panel-chip">Step 3</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="pipeline-image-card">
+                                <img src="{{ processing_images.preprocessed }}" class="img-fluid" alt="Preprocessed Image">
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if processing_images.segmented %}
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-object-group"></i>
+                                <span>Segmented Image</span>
+                            </div>
+                            <span class="panel-chip">Step 4</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="pipeline-image-card">
+                                <img src="{{ processing_images.segmented }}" class="img-fluid" alt="Segmented Image">
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="panel-card inner-panel section-container">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fas fa-route"></i>
+                            <span>Processing Flow Summary</span>
+                        </div>
+                        <span class="panel-chip">Pipeline Logic</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="classification-steps-grid">
+                            <div class="step-summary-card">
+                                <div class="step-icon"><i class="fas fa-upload"></i></div>
+                                <h5>1. Input</h5>
+                                <ul class="step-list">
+                                    <li>User uploads a banana leaf image</li>
+                                    <li>The system validates the image input</li>
+                                    <li>The image is prepared for analysis</li>
+                                </ul>
+                            </div>
+
+                            <div class="step-summary-card">
+                                <div class="step-icon"><i class="fas fa-crosshairs"></i></div>
+                                <h5>2. Detect Leaf</h5>
+                                <ul class="step-list">
+                                    <li>The leaf region is isolated from the image</li>
+                                    <li>The contour is highlighted and validated</li>
+                                    <li>Only valid banana leaf inputs move forward</li>
+                                </ul>
+                            </div>
+
+                            <div class="step-summary-card">
+                                <div class="step-icon"><i class="fas fa-sliders-h"></i></div>
+                                <h5>3. Preprocess</h5>
+                                <ul class="step-list">
+                                    <li>The image is normalized and enhanced</li>
+                                    <li>Noise is reduced for cleaner analysis</li>
+                                    <li>The leaf becomes ready for segmentation</li>
+                                </ul>
+                            </div>
+
+                            <div class="step-summary-card">
+                                <div class="step-icon"><i class="fas fa-crop-alt"></i></div>
+                                <h5>4. Segment</h5>
+                                <ul class="step-list">
+                                    <li>K-means clustering groups leaf regions</li>
+                                    <li>Important disease-relevant regions are emphasized</li>
+                                    <li>The segmented image becomes feature-ready</li>
+                                </ul>
+                            </div>
+
+                            <div class="step-summary-card">
+                                <div class="step-icon"><i class="fas fa-brain"></i></div>
+                                <h5>5. Predict</h5>
+                                <ul class="step-list">
+                                    <li>Color and texture features are extracted</li>
+                                    <li>The trained classifier evaluates the sample</li>
+                                    <li>A final prediction and confidence score are returned</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="classification-empty-state large-empty">
+                    <div class="classification-empty-icon"><i class="fas fa-diagram-project"></i></div>
+                    <h6>No processing pipeline available yet</h6>
+                    <p>Run a classification first to view the original, detected, preprocessed, and segmented outputs here.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .classification-nav-pills {
+        gap: 10px;
+    }
+
+    .classification-nav-pills .nav-link {
+        border: none;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font-weight: 700;
+        color: var(--muted-text);
+        background: #f4f7f5;
+        box-shadow: inset 0 0 0 1px #e2ebe4;
+    }
+
+    .classification-nav-pills .nav-link.active {
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+        color: #fff;
+        box-shadow: 0 10px 22px rgba(39, 174, 96, 0.18);
+    }
+
+    .classification-grid-two,
+    .classification-feature-grid,
+    .classification-pipeline-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .classification-hero-stack {
+        display: grid;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .performance-mini-stat {
+        padding: 14px 16px;
+        background: linear-gradient(180deg, #ffffff, #f8fbf9);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+    }
+
+    .performance-mini-stat span {
+        display: block;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-text);
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .performance-mini-stat strong {
+        font-size: 0.95rem;
+        color: var(--dark-text);
+        line-height: 1.4;
+    }
+
+    .inner-panel {
+        border-radius: 20px;
+        border: 1px solid var(--border-color);
+        box-shadow: none;
+        background: linear-gradient(180deg, #ffffff, #fbfdfb);
+    }
+
+    .classification-form-shell .form-label {
+        font-weight: 700;
+        color: var(--dark-text);
+        margin-bottom: 8px;
+    }
+
+    .classification-input-group {
+        margin-bottom: 18px;
+    }
+
+    .modern-input {
+        min-height: 52px;
+        border-radius: 14px;
+        border: 1px solid #dbe5de;
+        background: #fff;
+    }
+
+    .modern-input:focus {
+        border-color: rgba(39, 174, 96, 0.45);
+        box-shadow: 0 0 0 0.2rem rgba(39, 174, 96, 0.14);
+    }
+
+    .preview-stage-card,
+    .pipeline-image-card {
+        background: linear-gradient(180deg, #ffffff, #f8fbf9);
+        border: 1px solid var(--border-color);
+        border-radius: 18px;
+        padding: 14px;
+    }
+
+    .preview-stage-card img,
+    .pipeline-image-card img {
+        width: 100%;
+        border-radius: 14px;
+        display: block;
+        object-fit: cover;
+        background: #eef2ef;
+    }
+
+    .preview-stage-card img {
+        max-height: 380px;
+    }
+
+    .pipeline-image-card img {
+        max-height: 300px;
+    }
+
+    .classification-action-row {
+        margin-top: 18px;
+    }
+
+    .classification-submit-btn {
+        width: 100%;
+        justify-content: flex-start;
+        text-align: left;
+        border: none;
+    }
+
+    .classification-preview-shell {
+        display: grid;
+        gap: 14px;
+    }
+
+    .classification-empty-state {
+        min-height: 280px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+        border: 1px dashed #dce6de;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #fbfdfb, #f7faf8);
+        padding: 28px;
+        color: var(--muted-text);
+    }
+
+    .classification-empty-state.slim-empty {
+        min-height: 190px;
+    }
+
+    .classification-empty-state.large-empty {
+        min-height: 360px;
+    }
+
+    .classification-empty-icon {
+        width: 66px;
+        height: 66px;
+        border-radius: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #edf9f1;
+        color: var(--primary-color);
+        font-size: 1.45rem;
+    }
+
+    .leaf-status-shell {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 18px 20px;
+        border-radius: 22px;
+        color: #fff;
+    }
+
+    .leaf-status-yes {
+        background: linear-gradient(135deg, #27ae60, #1f8a4c);
+    }
+
+    .leaf-status-no {
+        background: linear-gradient(135deg, #e74c3c, #c0392b);
+    }
+
+    .leaf-status-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255,255,255,0.16);
+        font-size: 1.35rem;
+        flex-shrink: 0;
+    }
+
+    .leaf-status-label,
+    .result-label {
+        display: block;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-size: 0.78rem;
+        font-weight: 700;
+        opacity: 0.9;
+        margin-bottom: 4px;
+    }
+
+    .leaf-status-content h3,
+    .classification-result-content h2 {
+        margin: 0 0 4px;
+        font-weight: 800;
+    }
+
+    .leaf-status-content p,
+    .result-support-text {
+        margin: 0;
+        line-height: 1.6;
+        opacity: 0.96;
+    }
+
+    .classification-result-shell {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 22px;
+        border-radius: 22px;
+        color: #fff;
+    }
+
+    .classification-result-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        background: rgba(255,255,255,0.16);
+        flex-shrink: 0;
+    }
+
+    .result-healthy {
+        background: linear-gradient(135deg, #27ae60, #1f8a4c);
+    }
+
+    .result-moko {
+        background: linear-gradient(135deg, #e74c3c, #c0392b);
+    }
+
+    .result-panama {
+        background: linear-gradient(135deg, #f39c12, #d68910);
+    }
+
+    .result-uncertain {
+        background: linear-gradient(135deg, #7f8c8d, #5f6b6d);
+    }
+
+    .classification-metric-list {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .metric-mini-box {
+        background: #f7faf8;
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 14px 15px;
+    }
+
+    .metric-mini-box span {
+        display: block;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-text);
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .metric-mini-box strong {
+        font-size: 1.05rem;
+        color: var(--dark-text);
+    }
+
+    .classification-steps-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .step-summary-card {
+        background: linear-gradient(180deg, #ffffff, #f8fbf9);
+        border: 1px solid var(--border-color);
+        border-radius: 18px;
+        padding: 16px;
+    }
+
+    .step-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+        color: #fff;
+        margin-bottom: 12px;
+    }
+
+    .step-summary-card h5 {
+        font-weight: 800;
+        margin-bottom: 10px;
+    }
+
+    .step-list {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--muted-text);
+        font-size: 0.9rem;
+        line-height: 1.6;
+    }
+
+    @media (max-width: 1200px) {
+        .classification-steps-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 992px) {
+        .classification-grid-two,
+        .classification-feature-grid,
+        .classification-pipeline-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .classification-metric-list {
+            grid-template-columns: 1fr;
+        }
+
+        .classification-result-shell,
+        .leaf-status-shell {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .classification-steps-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const classificationEmptyState = document.getElementById('classificationEmptyState');
+    const classificationImagePreview = document.getElementById('classificationImagePreview');
+    const classificationPreviewImg = document.getElementById('classificationPreviewImg');
+    const fileInput = document.getElementById('file');
+
+    function updatePreview(src) {
+        if (classificationEmptyState) {
+            classificationEmptyState.style.display = 'none';
+        }
+        if (classificationImagePreview) {
+            classificationImagePreview.style.display = 'block';
+        }
+        if (classificationPreviewImg) {
+            classificationPreviewImg.src = src;
+        }
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            if (fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    updatePreview(e.target.result);
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            }
+        });
+    }
+});
+</script>
+</script>
+{% endblock %}

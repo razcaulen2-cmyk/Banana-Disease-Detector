@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block title %}About - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<div class="home-hero">
+    <div class="hero-left">
+        <div class="hero-badge">
+            <i class="fas fa-book-open"></i>
+            Research Overview and System Context
+        </div>
+        <h1 class="hero-title">About the Research</h1>
+        <p class="hero-subtitle">
+            This page summarizes the goal of the study, the disease classes covered by the system, and the core image-processing pipeline used for banana leaf disease detection.
+        </p>
+    </div>
+
+    <div class="hero-right">
+        <div class="viz-switcher-card">
+            <label class="viz-switcher-label">Quick Summary</label>
+            <div class="about-hero-stack">
+                <div class="performance-mini-stat">
+                    <span>Model Type</span>
+                    <strong>Support Vector Machine (SVM)</strong>
+                </div>
+                <div class="performance-mini-stat">
+                    <span>Target Diseases</span>
+                    <strong>Moko and Panama</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card section-container">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-file-lines"></i>
+            <span>Research Title</span>
+        </div>
+        <span class="panel-chip">Project Summary</span>
+    </div>
+    <div class="panel-body">
+        <div class="about-title-card">
+            <h2>Image-Based Detection of Moko and Panama Disease in Cardava Banana Leaves Using SVM</h2>
+            <p>
+                The system is designed to assist in identifying common banana leaf conditions by combining image preprocessing,
+                segmentation, feature extraction, and Support Vector Machine classification.
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid section-container about-main-grid">
+    <div class="panel-card inner-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-route"></i>
+                <span>Pipeline Overview</span>
+            </div>
+            <span class="panel-chip">Workflow</span>
+        </div>
+        <div class="panel-body">
+            <p class="panel-note">
+                The research workflow follows a step-by-step image analysis process to improve disease visibility and prediction reliability.
+            </p>
+
+            <div class="about-timeline">
+                <div class="about-step">
+                    <div class="about-step-dot dot-blue"></div>
+                    <div class="about-step-content">
+                        <h6>1. Preprocessing</h6>
+                        <p>Image resizing, noise reduction, and preparation for further analysis.</p>
+                    </div>
+                </div>
+
+                <div class="about-step">
+                    <div class="about-step-dot dot-cyan"></div>
+                    <div class="about-step-content">
+                        <h6>2. Segmentation</h6>
+                        <p>K-means clustering is used to isolate leaf and disease-relevant regions.</p>
+                    </div>
+                </div>
+
+                <div class="about-step">
+                    <div class="about-step-dot dot-green"></div>
+                    <div class="about-step-content">
+                        <h6>3. Feature Extraction</h6>
+                        <p>HSV histograms, color statistics, and Haralick texture features are computed.</p>
+                    </div>
+                </div>
+
+                <div class="about-step">
+                    <div class="about-step-dot dot-yellow"></div>
+                    <div class="about-step-content">
+                        <h6>4. Classification</h6>
+                        <p>An SVM model predicts whether the leaf is Healthy, Moko, or Panama.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-card inner-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-leaf"></i>
+                <span>Disease Classes</span>
+            </div>
+            <span class="panel-chip">Targets</span>
+        </div>
+        <div class="panel-body">
+            <p class="panel-note">
+                The current system recognizes one healthy class and two major disease classes affecting banana leaves.
+            </p>
+
+            <div class="about-disease-stack">
+                <div class="about-disease-card disease-healthy">
+                    <div class="about-disease-icon">
+                        <i class="fas fa-circle-check"></i>
+                    </div>
+                    <div class="about-disease-text">
+                        <h6>Healthy</h6>
+                        <p>Normal banana leaves without visible disease symptoms.</p>
+                    </div>
+                </div>
+
+                <div class="about-disease-card disease-moko">
+                    <div class="about-disease-icon">
+                        <i class="fas fa-triangle-exclamation"></i>
+                    </div>
+                    <div class="about-disease-text">
+                        <h6>Moko Disease</h6>
+                        <p>Bacterial wilt associated with <em>Ralstonia solanacearum</em>.</p>
+                    </div>
+                </div>
+
+                <div class="about-disease-card disease-panama">
+                    <div class="about-disease-icon">
+                        <i class="fas fa-circle-exclamation"></i>
+                    </div>
+                    <div class="about-disease-text">
+                        <h6>Panama Disease</h6>
+                        <p>Fungal disease caused by <em>Fusarium oxysporum</em>.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid section-container about-bottom-grid">
+    <div class="panel-card inner-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-microchip"></i>
+                <span>Why SVM Was Used</span>
+            </div>
+            <span class="panel-chip">Model Choice</span>
+        </div>
+        <div class="panel-body">
+            <p class="panel-note">
+                Support Vector Machine is effective for structured feature-based classification and works well when color and texture descriptors are used as the model input.
+            </p>
+
+            <div class="classification-metric-list">
+                <div class="metric-mini-box">
+                    <span>Strength</span>
+                    <strong>Works well on feature vectors</strong>
+                </div>
+                <div class="metric-mini-box">
+                    <span>Input Type</span>
+                    <strong>HSV + Texture Features</strong>
+                </div>
+                <div class="metric-mini-box">
+                    <span>Use Case</span>
+                    <strong>Disease pattern discrimination</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-card inner-panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-lightbulb"></i>
+                <span>Research Goal</span>
+            </div>
+            <span class="panel-chip">Objective</span>
+        </div>
+        <div class="panel-body">
+            <div class="insight-banner" style="margin-bottom: 0;">
+                <div class="insight-icon">
+                    <i class="fas fa-seedling"></i>
+                </div>
+                <div>
+                    <strong>Main Goal:</strong>
+                    Build a practical image-based system that can help detect banana leaf diseases more quickly and consistently using machine learning and computer vision.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .about-hero-stack {
+        display: grid;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .about-main-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .about-bottom-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .inner-panel {
+        border-radius: 20px;
+        border: 1px solid var(--border-color);
+        box-shadow: none;
+        background: linear-gradient(180deg, #ffffff, #fbfdfb);
+    }
+
+    .about-title-card {
+        text-align: center;
+        padding: 10px 8px 6px;
+    }
+
+    .about-title-card h2 {
+        font-size: 2rem;
+        line-height: 1.3;
+        margin: 0 0 12px;
+        color: #1967ff;
+        font-weight: 800;
+    }
+
+    .about-title-card p {
+        margin: 0 auto;
+        max-width: 900px;
+        color: var(--muted-text);
+        line-height: 1.7;
+        font-size: 1rem;
+    }
+
+    .about-timeline {
+        display: grid;
+        gap: 18px;
+        margin-top: 8px;
+    }
+
+    .about-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        position: relative;
+    }
+
+    .about-step:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        left: 11px;
+        top: 28px;
+        width: 2px;
+        height: calc(100% + 8px);
+        background: #dbe7df;
+    }
+
+    .about-step-dot {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        margin-top: 4px;
+        border: 3px solid #fff;
+        box-shadow: 0 0 0 1px rgba(0,0,0,0.06);
+        z-index: 1;
+    }
+
+    .dot-blue {
+        background: #2d74ff;
+    }
+
+    .dot-cyan {
+        background: #22b8e0;
+    }
+
+    .dot-green {
+        background: #27ae60;
+    }
+
+    .dot-yellow {
+        background: #f4b400;
+    }
+
+    .about-step-content h6 {
+        margin: 0 0 6px;
+        font-size: 1.02rem;
+        font-weight: 800;
+        color: var(--dark-text);
+    }
+
+    .about-step-content p {
+        margin: 0;
+        color: var(--muted-text);
+        line-height: 1.65;
+        font-size: 0.94rem;
+    }
+
+    .about-disease-stack {
+        display: grid;
+        gap: 14px;
+        margin-top: 8px;
+    }
+
+    .about-disease-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        border-radius: 18px;
+        padding: 16px;
+        border: 1px solid var(--border-color);
+        background: #fff;
+    }
+
+    .disease-healthy {
+        border-color: rgba(39, 174, 96, 0.35);
+        background: linear-gradient(180deg, rgba(39, 174, 96, 0.04), #ffffff);
+    }
+
+    .disease-moko {
+        border-color: rgba(231, 76, 60, 0.35);
+        background: linear-gradient(180deg, rgba(231, 76, 60, 0.04), #ffffff);
+    }
+
+    .disease-panama {
+        border-color: rgba(243, 156, 18, 0.35);
+        background: linear-gradient(180deg, rgba(243, 156, 18, 0.05), #ffffff);
+    }
+
+    .about-disease-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: #fff;
+        font-size: 1rem;
+    }
+
+    .disease-healthy .about-disease-icon {
+        background: linear-gradient(135deg, #28b463, #1f8a4c);
+    }
+
+    .disease-moko .about-disease-icon {
+        background: linear-gradient(135deg, #e74c3c, #c0392b);
+    }
+
+    .disease-panama .about-disease-icon {
+        background: linear-gradient(135deg, #f39c12, #d68910);
+    }
+
+    .about-disease-text h6 {
+        margin: 0 0 4px;
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--dark-text);
+    }
+
+    .about-disease-text p {
+        margin: 0;
+        color: var(--muted-text);
+        line-height: 1.6;
+        font-size: 0.92rem;
+    }
+
+    @media (max-width: 992px) {
+        .about-main-grid,
+        .about-bottom-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .about-title-card h2 {
+            font-size: 1.55rem;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .about-title-card {
+            text-align: left;
+        }
+    }
+</style>
+{% endblock %}

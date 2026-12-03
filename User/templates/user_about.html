@@ -1,0 +1,62 @@
+{% extends "user_base.html" %}
+
+{% block title %}About Creator - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<section class="section-spacing">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="glass-card p-5 about-card">
+                    <div class="page-heading text-center mb-4">
+                        <h1>About the Creator</h1>
+                        <p>Information about the developer and the web application.</p>
+                    </div>
+
+                    <div class="row g-4 align-items-stretch">
+                        <div class="col-md-5">
+                            <div class="about-side-box h-100">
+                                <div class="about-avatar">
+                                    <i class="fas fa-user-graduate"></i>
+                                </div>
+                                <h3>Zabian Carl Alexandre A. Quemada</h3>
+                                <p class="mb-2"><strong>Course:</strong> Bachelor of Science in Computer Science</p>
+                                <p class="mb-0"><strong>Adviser:</strong> Donald Salminao</p>
+                            </div>
+                        </div>
+
+                        <div class="col-md-7">
+                            <div class="about-main-box h-100">
+                                <h3>About the Web App</h3>
+                                <p>
+                                    Banana Disease Detection is a web application that classifies banana leaf images as
+                                    Healthy, Moko, or Panama by analyzing leaf appearance through computer vision and a trained
+                                    machine learning model.
+                                </p>
+                                <p>
+                                    The system is designed to be easy to use for farmers and researchers: upload a leaf photo,
+                                    review the detection result, and inspect the intermediate processing stages.
+                                </p>
+                                <p>
+                                    A recent classification history log is also kept so users can quickly compare the latest
+                                    predictions and confidence values.
+                                </p>
+
+                                <h4 class="mt-4">Model Pipeline</h4>
+                                <ul>
+                                    <li>Leaf detection using HSV color masking and morphological filtering to isolate the banana leaf.</li>
+                                    <li>Image preprocessing with resizing and blur smoothing to normalize the isolated leaf.</li>
+                                    <li>K-means segmentation of the leaf image to separate relevant color regions from background noise.</li>
+                                    <li>Extraction of color, texture, shape, FFT, vegetation index, edge, and enhanced GLCM features.</li>
+                                    <li>Feature scaling and prediction with a trained SVM classifier that returns class probabilities.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

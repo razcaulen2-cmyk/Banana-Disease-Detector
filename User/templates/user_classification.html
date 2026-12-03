@@ -1,0 +1,191 @@
+{% extends "user_base.html" %}
+
+{% block title %}Classification - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<section class="section-spacing user-classification-page">
+    <div class="container">
+        <div class="page-heading mb-4">
+            <h1>Classification Page</h1>
+            <p>Upload a banana leaf image and review the prediction, confidence, and processing pipeline in a structured workflow.</p>
+        </div>
+
+        <div class="row gy-4">
+            <div class="col-xl-8">
+                <div class="glass-card p-4 classification-panel">
+                    <div class="section-card-title mb-4">
+                        <h3><i class="fas fa-microscope me-2"></i>Banana Leaf Classification</h3>
+                        <p class="mb-0">Submit a clear leaf image and explore the model’s prediction, confidence score, and quality checks.</p>
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <div class="content-card upload-card p-4">
+                                <h4>Upload</h4>
+                                <p>Select a banana leaf image with good focus and lighting.</p>
+                                <form method="POST" enctype="multipart/form-data" action="{{ url_for('user_bp.user_classify') }}" id="classificationForm">
+                                    <div id="upload-section" class="upload-panel mb-4">
+                                        <label for="file" class="form-label">Choose banana leaf image</label>
+                                        <input class="form-control form-control-lg" type="file" id="file" name="file" accept="image/*">
+                                        <div class="form-text mt-2">Supported formats: JPG, JPEG, PNG</div>
+                                    </div>
+
+                                    <button type="submit" class="btn btn-main-action w-100 py-3">
+                                        <i class="fas fa-search me-2"></i>Detect and Classify Leaf
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="content-card result-card p-4">
+                                <div class="result-card-header mb-3">
+                                    <h4>Classification Result</h4>
+                                    <span class="result-pill {% if result and result.prediction == 'Healthy' %}healthy{% elif result and result.prediction == 'Moko' %}moko{% elif result and result.prediction == 'Panama' %}panama{% else %}pending{% endif %}">
+                                        {% if result %}{{ result.prediction }}{% else %}Pending{% endif %}
+                                    </span>
+                                </div>
+
+                                {% if result %}
+                                <div class="result-card-body">
+                                    <p class="result-confidence mb-3">
+                                        Confidence: <strong>{{ "%.1f"|format(result.confidence) }}%</strong>
+                                    </p>
+                                    {% if leaf_detected is not none %}
+                                    <div class="leaf-status-banner {% if leaf_detected %}leaf-ok{% else %}leaf-warning{% endif %}">
+                                        <i class="fas {% if leaf_detected %}fa-circle-check{% else %}fa-circle-exclamation{% endif %}"></i>
+                                        {% if leaf_detected %}
+                                            Leaf region detected successfully. The system proceeded with prediction.
+                                        {% else %}
+                                            No banana leaf was detected. Try a clearer or better-focused image.
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+
+                                    <div class="result-summary-grid mt-4">
+                                        <div class="summary-item">
+                                            <span>Predicted Label</span>
+                                            <strong>{{ result.prediction }}</strong>
+                                        </div>
+                                        <div class="summary-item">
+                                            <span>Confidence</span>
+                                            <strong>{{ "%.1f"|format(result.confidence) }}%</strong>
+                                        </div>
+                                        <div class="summary-item">
+                                            <span>Feature Count</span>
+                                            <strong>{{ result.features_count }}</strong>
+                                        </div>
+                                        <div class="summary-item">
+                                            <span>Leaf Detected</span>
+                                            <strong>{% if leaf_detected %}Yes{% else %}No{% endif %}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% else %}
+                                <div class="result-card-body">
+                                    <p class="text-muted mb-3">
+                                        Upload an image to see the classification result and confidence breakdown.
+                                    </p>
+                                    <ul class="list-unstyled mb-0">
+                                        <li><i class="fas fa-check-circle text-success me-2"></i>Upload a banana leaf image.</li>
+                                        <li><i class="fas fa-check-circle text-success me-2"></i>Review the result and its confidence.</li>
+                                        <li><i class="fas fa-check-circle text-success me-2"></i>Track the latest 5 attempts below.</li>
+                                    </ul>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if processing_images and processing_images.original %}
+                <div class="glass-card p-4 mt-4 processing-gallery">
+                    <div class="section-card-title mb-4">
+                        <h4>Processing Pipeline Preview</h4>
+                        <p class="mb-0">Inspect the uploaded image, detected leaf region, preprocessing effects, and segmented output.</p>
+                    </div>
+                    <div class="row g-3">
+                        {% if processing_images.original %}
+                        <div class="col-md-6">
+                            <div class="image-card">
+                                <img src="{{ processing_images.original }}" alt="Original Image">
+                                <p>Original Upload</p>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if processing_images.detected_leaf %}
+                        <div class="col-md-6">
+                            <div class="image-card">
+                                <img src="{{ processing_images.detected_leaf }}" alt="Detected Leaf">
+                                <p>Detected Leaf</p>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if processing_images.preprocessed %}
+                        <div class="col-md-6">
+                            <div class="image-card">
+                                <img src="{{ processing_images.preprocessed }}" alt="Preprocessed Image">
+                                <p>Preprocessed Image</p>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if processing_images.segmented %}
+                        <div class="col-md-6">
+                            <div class="image-card">
+                                <img src="{{ processing_images.segmented }}" alt="Segmented Image">
+                                <p>Segmented Image</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-xl-4">
+                <div class="glass-card p-4 history-panel sticky-history">
+                    <div class="section-card-title mb-3">
+                        <h3><i class="fas fa-history me-2"></i>Recent History</h3>
+                        <p class="mb-0">Showing the latest 5 classification attempts.</p>
+                    </div>
+
+                    {% if history %}
+                    <div class="history-list mt-4">
+                        {% for item in history %}
+                        <div class="history-entry">
+                            <div class="history-entry-top">
+                                <span class="history-tag {% if item.prediction == 'Healthy' %}healthy{% elif item.prediction == 'Moko' %}moko{% else %}panama{% endif %}">
+                                    {{ item.prediction }}
+                                </span>
+                                {% if item.confidence %}
+                                <span class="history-score">{{ "%.1f"|format(item.confidence) }}%</span>
+                                {% endif %}
+                            </div>
+                            <div class="history-time">
+                                {% if item.created_at %}
+                                    {{ item.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                {% else %}
+                                    No date
+                                {% endif %}
+                            </div>
+                            {% if item.image_data %}
+                            <img src="{{ item.image_data }}" alt="History Image" class="history-thumb">
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state mt-4">
+                        <i class="fas fa-clock"></i>
+                        <p>No classifications yet.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

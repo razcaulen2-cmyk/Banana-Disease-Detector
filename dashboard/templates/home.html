@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Banana Disease Detection Dashboard{% endblock %}
+
+{% block content %}
+<div class="home-hero">
+    <div class="hero-left">
+        <div class="hero-badge">
+            <i class="fas fa-seedling"></i>
+            Smart Crop Health Monitoring
+        </div>
+        <h1 class="hero-title">Dashboard Overview</h1>
+        <p class="hero-subtitle">
+            Monitor dataset health, explore disease similarity visuals, and review raw sample images from your banana leaf dataset.
+        </p>
+    </div>
+
+</div>
+
+<div class="stats-grid section-container">
+    <div class="overview-stat-card stat-total">
+        <div class="stat-icon"><i class="fas fa-database"></i></div>
+        <div class="stat-meta">
+            <span class="stat-label">Total Images</span>
+            <h3>{{ total_images }}</h3>
+        </div>
+    </div>
+
+    {% for class_name, count in stats.items() %}
+    <div class="overview-stat-card stat-panama">
+        <div class="stat-icon"><i class="fas fa-biohazard"></i></div>
+        <div class="stat-meta">
+            <span class="stat-label">{{ class_name|replace('_', ' ')|title }}</span>
+            <h3>{{ count }}</h3>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if chart_url %}
+<div class="insight-banner">
+    <div class="insight-icon">
+        <i class="fas fa-lightbulb"></i>
+    </div>
+    <div>
+        <strong>Quick Insight:</strong>
+        Panama and Moko can overlap visually, which may explain occasional classification confusion.
+    </div>
+</div>
+
+<div id="distributionViz" class="viz-section">
+    <div class="dashboard-grid dashboard-grid-main section-container">
+        <div class="panel-card panel-lg">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-chart-column"></i>
+                    <span>Class Distribution</span>
+                </div>
+                <span class="panel-chip">Overview</span>
+            </div>
+            <div class="panel-body">
+                <p class="panel-note">Image count distribution across Healthy, Moko, and Panama classes.</p>
+                <div class="chart-container dashboard-chart">
+                    <img src="{{ chart_url }}" class="img-fluid" alt="Class Distribution Chart" loading="lazy">
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card panel-sm">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Distribution %</span>
+                </div>
+                <span class="panel-chip">Share</span>
+            </div>
+            <div class="panel-body">
+                <p class="panel-note">Relative percentage of each class inside the full dataset.</p>
+                <div class="chart-container dashboard-chart compact-chart">
+                    <img src="{{ pie_chart_url }}" class="img-fluid" alt="Pie Chart" loading="lazy">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="alert alert-warning mb-3">
+    <i class="fas fa-exclamation-triangle me-2"></i>
+    <strong>No Data:</strong> <a href="{{ url_for('training.index') }}" class="alert-link">Add images</a> to get started.
+</div>
+{% endif %}
+
+{% if sample_images %}
+<div class="panel-card section-container">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-images"></i>
+            <span>Sample Images</span>
+        </div>
+        <span class="panel-chip">Raw Dataset Samples</span>
+    </div>
+
+    <div class="panel-body">
+        {% for class_name, images in sample_images.items() %}
+        <div class="sample-class-block">
+            <div class="sample-class-heading">
+                <div class="sample-class-name">
+                    <i class="fas fa-leaf"></i>
+                    {{ class_name|capitalize }}
+                </div>
+                <span class="sample-count">{{ images|length }} samples</span>
+            </div>
+
+            <div class="image-gallery">
+                {% for filename, image_url in images %}
+                <div class="gallery-item">
+                    <img src="{{ image_url }}" alt="{{ filename }}" loading="lazy">
+                    <div class="gallery-label" title="{{ filename }}">{{ filename }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if total_images > 0 %}
+<div class="quick-actions-bar section-container">
+    <a href="{{ url_for('training.index') }}" class="quick-action-btn quick-train">
+        <i class="fas fa-brain"></i>
+        <div>
+            <strong>Train Model</strong>
+            <span>Update dataset and run training</span>
+        </div>
+    </a>
+
+    <a href="{{ url_for('classification.index') }}" class="quick-action-btn quick-test">
+        <i class="fas fa-magnifying-glass"></i>
+        <div>
+            <strong>Test Detection</strong>
+            <span>Upload an image for classification</span>
+        </div>
+    </a>
+</div>
+{% endif %}
+{% endblock %}

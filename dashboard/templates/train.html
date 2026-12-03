@@ -1,0 +1,806 @@
+{% extends "base.html" %}
+
+{% block title %}Train Model - Banana Disease Detection{% endblock %}
+
+{% block content %}
+<div class="home-hero">
+    <div class="hero-left">
+        <div class="hero-badge">
+            <i class="fas fa-gears"></i>
+            Dataset Management and Training
+        </div>
+        <h1 class="hero-title">Train the Model</h1>
+        <p class="hero-subtitle">
+            Add labeled banana leaf images to your dataset, train the production model, or run a separate ablation study after training history exists.
+        </p>
+    </div>
+
+    <div class="hero-right">
+        <div class="viz-switcher-card">
+            <label class="viz-switcher-label">Quick Overview</label>
+            <div class="stats-grid" style="grid-template-columns: 1fr; margin-bottom: 0;">
+                <div class="overview-stat-card stat-total">
+                    <div class="stat-icon"><i class="fas fa-database"></i></div>
+                    <div class="stat-meta">
+                        <span class="stat-label">Total Dataset Images</span>
+                        <h3>{{ total_images }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card section-container">
+    <div class="panel-header">
+        <div class="panel-title">
+            <i class="fas fa-sliders"></i>
+            <span>Training Workspace</span>
+        </div>
+        <span class="panel-chip">Manage and Train</span>
+    </div>
+
+    <div class="panel-body">
+        <ul class="nav nav-pills train-nav-pills mb-4" id="trainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload" type="button" role="tab">
+                    <i class="fas fa-cloud-arrow-up me-2"></i>Add New Images
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="train-tab" data-bs-toggle="tab" data-bs-target="#train-panel" type="button" role="tab">
+                    <i class="fas fa-rocket me-2"></i>Train / Study
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="trainTabsContent">
+            <!-- Upload tab -->
+            <div class="tab-pane fade" id="upload" role="tabpanel" aria-labelledby="upload-tab">
+                <div class="dashboard-grid section-container train-grid-two">
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-images"></i>
+                                <span>Add Images to Dataset</span>
+                            </div>
+                            <span class="panel-chip">Upload</span>
+                        </div>
+                        <div class="panel-body">
+                            <p class="panel-note">
+                                Upload one or more leaf images, then assign the correct class label before saving them into the dataset.
+                            </p>
+
+                            <form method="POST" enctype="multipart/form-data" class="train-form-shell">
+                                <div class="mb-3">
+                                    <label for="label" class="form-label">Select label</label>
+                                    <select class="form-select" id="label" name="label" required>
+                                        <option value="">Choose a label...</option>
+                                        {% for class_name in dataset_classes %}
+                                        <option value="{{ class_name }}">{{ class_name|replace('_', ' ')|title }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <div class="form-text">
+                                        Choose the health condition or disease class of the uploaded banana leaf images.
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="images" class="form-label">Upload image(s)</label>
+                                    <input class="form-control" type="file" id="images" name="images" accept="image/*" multiple required>
+                                    <div class="form-text">
+                                        Supported image formats: JPG, JPEG, PNG. You can upload multiple images at once.
+                                    </div>
+                                </div>
+
+                                <div class="train-action-row">
+                                    <button type="submit" class="quick-action-btn quick-train upload-submit-btn">
+                                        <i class="fas fa-plus"></i>
+                                        <div>
+                                            <strong>Add Images to Dataset</strong>
+                                            <span>Save selected files under the chosen label</span>
+                                        </div>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-eye"></i>
+                                <span>Image Preview</span>
+                            </div>
+                            <span class="panel-chip">Preview</span>
+                        </div>
+                        <div class="panel-body">
+                            <p class="panel-note">
+                                Selected images will appear here before upload so you can verify the files you picked.
+                            </p>
+
+                            <div id="previewEmptyState" class="train-empty-state">
+                                <div class="train-empty-icon"><i class="fas fa-image"></i></div>
+                                <h6>No images selected yet</h6>
+                                <p>Choose files from the upload field to see preview cards here.</p>
+                            </div>
+
+                            <div id="imagePreview" class="train-preview-grid" style="display: none;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Train / Study tab -->
+            <div class="tab-pane fade show active" id="train-panel" role="tabpanel" aria-labelledby="train-tab">
+                <div class="dashboard-grid section-container train-grid-two">
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-brain"></i>
+                                <span>Run Training and Study</span>
+                            </div>
+                            <span class="panel-chip">Actions</span>
+                        </div>
+                        <div class="panel-body">
+                            <p class="panel-note">
+                                Train the production model first. Run the ablation study separately after a successful training history exists.
+                            </p>
+
+                            <form method="POST" action="{{ url_for('training.index') }}" class="train-form-shell train-run-form" id="trainStudyForm">
+                                <input type="hidden" name="action" id="trainAction" value="">
+
+                                <div class="mb-3">
+                                    <label for="dataset_path" class="form-label">Dataset path</label>
+                                    <input type="text" class="form-control" id="dataset_path" name="dataset_path" value="{{ dataset_path }}" required>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="out_dir" class="form-label">Output folder</label>
+                                    <input type="text" class="form-control" id="out_dir" name="out_dir" value="{{ out_dir }}" required>
+                                </div>
+
+                                <div class="train-action-row dual-action-buttons">
+                                    <button
+                                        type="submit"
+                                        id="trainModelBtn"
+                                        data-training-action="train_model"
+                                        class="quick-action-btn quick-train upload-submit-btn"
+                                        {% if training_in_progress %}disabled{% endif %}
+                                        onclick="document.getElementById('trainAction').value='train_model'">
+                                        <i class="fas fa-rocket"></i>
+                                        <div>
+                                            <strong>Train Model</strong>
+                                            <span>Build and save the production classifier</span>
+                                        </div>
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        id="runAblationBtn"
+                                        data-training-action="run_ablation"
+                                        class="quick-action-btn quick-train upload-submit-btn secondary-train-btn"
+                                        {% if training_in_progress or not has_training_history %}disabled{% endif %}
+                                        onclick="document.getElementById('trainAction').value='run_ablation'">
+                                        <i class="fas fa-chart-bar"></i>
+                                        <div>
+                                            <strong>Run Ablation Study</strong>
+                                            <span>
+                                                {% if has_training_history %}
+                                                Compare feature groups after training history
+                                                {% else %}
+                                                Disabled until a model has been trained
+                                                {% endif %}
+                                            </span>
+                                        </div>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="panel-card inner-panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fas fa-circle-info"></i>
+                                <span>Dataset Readiness</span>
+                            </div>
+                            <span class="panel-chip">Info</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="train-metric-stack">
+                                <div class="train-metric-box">
+                                    <span class="train-metric-label">Total Dataset Images</span>
+                                    <strong>{{ total_images }}</strong>
+                                </div>
+
+                                <div class="train-metric-box">
+                                    <span class="train-metric-label">Dataset Source</span>
+                                    <small title="{{ dataset_path }}">{{ dataset_path }}</small>
+                                </div>
+
+                                <div class="train-metric-box">
+                                    <span class="train-metric-label">Output Destination</span>
+                                    <small title="{{ out_dir }}">{{ out_dir }}</small>
+                                </div>
+
+                                <div class="train-metric-box">
+                                    <span class="train-metric-label">Training History</span>
+                                    <strong>{% if has_training_history %}Available{% else %}Not Found{% endif %}</strong>
+                                </div>
+                            </div>
+
+                            <div class="insight-banner mt-3" style="margin-bottom: 0;">
+                                <div class="insight-icon">
+                                    <i class="fas fa-lightbulb"></i>
+                                </div>
+                                <div>
+                                    <strong>Workflow:</strong>
+                                    Train Model first, then use Run Ablation Study to analyze which feature groups perform best.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if training_in_progress or training_status %}
+                <div class="panel-card section-container" id="progressCard">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fas fa-hourglass-half"></i>
+                            <span>{% if training_mode == 'ablation' %}Ablation Study Progress{% else %}Training Progress{% endif %}</span>
+                        </div>
+                        <span class="panel-chip">Live Status</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="train-progress-top">
+                            <div>
+                                <strong id="progressStatus">{{ training_status or 'Initializing...' }}</strong>
+                                <p class="panel-note mb-0">
+                                    {% if training_mode == 'ablation' %}
+                                    The ablation study compares feature groups and records evaluation metrics for each setup.
+                                    {% else %}
+                                    The model is being trained for production use. Please wait for the process to finish.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="train-progress-percent" id="progressPercent">{{ training_progress or 0 }}%</div>
+                        </div>
+
+                        <div class="progress train-progress-bar-wrap">
+                            <div
+                                class="progress-bar progress-bar-striped progress-bar-animated"
+                                id="progressBar"
+                                role="progressbar"
+                                style="width: 0%;"
+                                data-initial-progress="{{ (training_progress or 0)|int }}"
+                                aria-valuenow="{{ training_progress or 0 }}"
+                                aria-valuemin="0"
+                                aria-valuemax="100">
+                                {{ training_progress or 0 }}%
+                            </div>
+                        </div>
+
+                        <div class="alert alert-danger mt-3 d-none" id="progressErrorAlert" role="alert"></div>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if training_result %}
+                <div class="panel-card section-container training-success-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fas fa-circle-check"></i>
+                            <span>{% if training_result.mode == 'ablation' %}Ablation Study Completed{% else %}Training Completed Successfully{% endif %}</span>
+                        </div>
+                        <span class="panel-chip">Completed</span>
+                    </div>
+                    <div class="panel-body">
+                        {% if training_result.mode == 'training' %}
+                        <div class="stats-grid training-result-stats">
+                            <div class="overview-stat-card stat-healthy">
+                                <div class="stat-icon"><i class="fas fa-bullseye"></i></div>
+                                <div class="stat-meta">
+                                    <span class="stat-label">Accuracy</span>
+                                    <h3>{{ "%.1f"|format(training_result.accuracy * 100) }}%</h3>
+                                </div>
+                            </div>
+
+                            <div class="overview-stat-card stat-total">
+                                <div class="stat-icon"><i class="fas fa-database"></i></div>
+                                <div class="stat-meta">
+                                    <span class="stat-label">Training Samples</span>
+                                    <h3>{{ training_result.sample_count }}</h3>
+                                </div>
+                            </div>
+
+                            <div class="overview-stat-card stat-panama">
+                                <div class="stat-icon"><i class="fas fa-sliders"></i></div>
+                                <div class="stat-meta">
+                                    <span class="stat-label">Features</span>
+                                    <h3>{{ training_result.feature_count }}</h3>
+                                </div>
+                            </div>
+
+                            <div class="overview-stat-card stat-moko">
+                                <div class="stat-icon"><i class="fas fa-folder-open"></i></div>
+                                <div class="stat-meta">
+                                    <span class="stat-label">Saved Model</span>
+                                    <h3>Ready</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-grid train-grid-two">
+                            <div class="panel-card inner-panel">
+                                <div class="panel-header">
+                                    <div class="panel-title">
+                                        <i class="fas fa-file-lines"></i>
+                                        <span>Classification Report</span>
+                                    </div>
+                                    <span class="panel-chip">Metrics</span>
+                                </div>
+                                <div class="panel-body">
+                                    <pre class="train-code-block">{{ training_result.classification_report }}</pre>
+                                </div>
+                            </div>
+
+                            <div class="panel-card inner-panel">
+                                <div class="panel-header">
+                                    <div class="panel-title">
+                                        <i class="fas fa-table-cells"></i>
+                                        <span>Confusion Matrix</span>
+                                    </div>
+                                    <span class="panel-chip">Evaluation</span>
+                                </div>
+                                <div class="panel-body">
+                                    <pre class="train-code-block">{{ training_result.confusion_matrix }}</pre>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="stats-grid training-result-stats">
+                            <div class="overview-stat-card stat-healthy">
+                                <div class="stat-icon"><i class="fas fa-star"></i></div>
+                                <div class="stat-meta">
+                                    <span class="stat-label">Best Variant</span>
+                                    <h3>{{ training_result.best_variant_name }}</h3>
+                                </div>
+                            </div>
+
+                            <div class="overview-stat-card stat-panama">
+                                <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+                                <div class="stat-meta">
+                                    <span class="stat-label">Best F1-score</span>
+                                    <h3>{{ "%.4f"|format(training_result.best_variant_f1) }}</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="insight-banner">
+                            <div class="insight-icon">
+                                <i class="fas fa-chart-bar"></i>
+                            </div>
+                            <div>
+                                <strong>Ablation results saved:</strong>
+                                <code>{{ training_result.ablation_path }}</code><br>
+                                View full comparison on the <strong>Performance</strong> page.
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if training_error %}
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Process failed:</strong> {{ training_error }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div
+    id="trainingStateData"
+    data-training-in-progress="{% if training_in_progress %}1{% else %}0{% endif %}">
+</div>
+
+<style>
+    .train-nav-pills { gap: 10px; }
+
+    .train-nav-pills .nav-link {
+        border: none;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font-weight: 700;
+        color: var(--muted-text);
+        background: #f4f7f5;
+        box-shadow: inset 0 0 0 1px #e2ebe4;
+    }
+
+    .train-nav-pills .nav-link.active {
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+        color: #fff;
+        box-shadow: 0 10px 22px rgba(39, 174, 96, 0.18);
+    }
+
+    .train-grid-two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .inner-panel {
+        border-radius: 20px;
+        border: 1px solid var(--border-color);
+        box-shadow: none;
+        background: linear-gradient(180deg, #ffffff, #fbfdfb);
+    }
+
+    .train-form-shell .form-label {
+        font-weight: 700;
+        color: var(--dark-text);
+        margin-bottom: 8px;
+    }
+
+    .train-form-shell .form-text {
+        color: var(--muted-text);
+        font-size: 0.84rem;
+        margin-top: 6px;
+    }
+
+    .train-action-row {
+        margin-top: 18px;
+    }
+
+    .upload-submit-btn {
+        width: 100%;
+        justify-content: flex-start;
+        text-align: left;
+        border: none;
+    }
+
+    .secondary-train-btn {
+        background: linear-gradient(135deg, #2f6fed, #1f57c8) !important;
+    }
+
+    .secondary-train-btn:disabled {
+        background: #cfd7e6 !important;
+        cursor: not-allowed;
+        opacity: 0.8;
+    }
+
+    .dual-action-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+
+    .train-empty-state {
+        min-height: 280px;
+        border: 1px dashed #d7e5db;
+        border-radius: 20px;
+        background: linear-gradient(180deg, #fbfdfb, #f6faf7);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        color: var(--muted-text);
+    }
+
+    .train-empty-state h6 {
+        font-weight: 800;
+        color: var(--dark-text);
+        margin-top: 12px;
+        margin-bottom: 6px;
+    }
+
+    .train-empty-state p {
+        margin: 0;
+        max-width: 320px;
+        line-height: 1.6;
+    }
+
+    .train-empty-icon {
+        width: 62px;
+        height: 62px;
+        border-radius: 18px;
+        background: #eef8f1;
+        color: var(--primary-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+    }
+
+    .train-preview-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .train-preview-card {
+        border-radius: 16px;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid var(--border-color);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    .train-preview-card img {
+        width: 100%;
+        height: 150px;
+        object-fit: cover;
+        display: block;
+        background: #eef2ef;
+    }
+
+    .train-preview-label {
+        padding: 10px 12px;
+        text-align: center;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--dark-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .train-metric-stack {
+        display: grid;
+        gap: 14px;
+    }
+
+    .train-metric-box {
+        background: #f7faf8;
+        border: 1px solid var(--border-color);
+        border-radius: 18px;
+        padding: 16px 18px;
+    }
+
+    .train-metric-label {
+        display: block;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-text);
+        margin-bottom: 6px;
+    }
+
+    .train-metric-box strong {
+        font-size: 1.6rem;
+        color: var(--dark-text);
+        line-height: 1;
+    }
+
+    .train-metric-box small {
+        display: block;
+        color: var(--dark-text);
+        font-size: 0.88rem;
+        word-break: break-word;
+        line-height: 1.5;
+    }
+
+    .train-progress-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 14px;
+    }
+
+    .train-progress-percent {
+        min-width: 72px;
+        text-align: center;
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: #edf9f1;
+        color: var(--primary-dark);
+        font-weight: 800;
+    }
+
+    .train-progress-bar-wrap {
+        height: 24px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: #edf2ee;
+    }
+
+    .train-progress-bar-wrap .progress-bar {
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+    }
+
+    .training-result-stats {
+        margin-bottom: 18px;
+    }
+
+    .train-code-block {
+        margin: 0;
+        padding: 16px;
+        border-radius: 16px;
+        background: #f7faf8;
+        border: 1px solid var(--border-color);
+        color: var(--dark-text);
+        font-size: 0.83rem;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    @media (max-width: 992px) {
+        .train-grid-two,
+        .dual-action-buttons {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .train-preview-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .train-progress-top {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .train-progress-percent {
+            width: fit-content;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .train-preview-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .train-nav-pills {
+            flex-direction: column;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const imagesInput = document.getElementById('images');
+    const preview = document.getElementById('imagePreview');
+    const previewEmpty = document.getElementById('previewEmptyState');
+    const progressBar = document.getElementById('progressBar');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressStatus = document.getElementById('progressStatus');
+    const progressAlert = document.getElementById('progressErrorAlert');
+    const trainingStateData = document.getElementById('trainingStateData');
+    const trainingButtons = document.querySelectorAll('[data-training-action]');
+
+    function setTrainingButtonsDisabled(disabled) {
+        trainingButtons.forEach(function (button) {
+            button.disabled = disabled || button.dataset.trainingAction === 'run_ablation' && !button.dataset.hasHistory;
+            if (disabled) {
+                button.setAttribute('aria-disabled', 'true');
+            } else {
+                button.removeAttribute('aria-disabled');
+            }
+        });
+    }
+
+    if (trainingStateData && trainingStateData.dataset.trainingInProgress === '1') {
+        setTrainingButtonsDisabled(true);
+    }
+
+    if (progressBar) {
+        const initialProgress = parseInt(progressBar.dataset.initialProgress || '0', 10);
+        progressBar.style.width = initialProgress + '%';
+        progressBar.setAttribute('aria-valuenow', initialProgress);
+        progressBar.textContent = initialProgress + '%';
+    }
+
+    if (progressPercent && progressBar) {
+        const initialProgress = parseInt(progressBar.dataset.initialProgress || '0', 10);
+        progressPercent.textContent = initialProgress + '%';
+    }
+
+    if (imagesInput && preview) {
+        imagesInput.addEventListener('change', function (e) {
+            const files = Array.from(e.target.files || []);
+            preview.innerHTML = '';
+
+            if (files.length > 0) {
+                preview.style.display = 'grid';
+                if (previewEmpty) previewEmpty.style.display = 'none';
+
+                files.slice(0, 6).forEach(function (file) {
+                    const card = document.createElement('div');
+                    card.className = 'train-preview-card';
+
+                    const img = document.createElement('img');
+                    const label = document.createElement('div');
+                    label.className = 'train-preview-label';
+                    label.textContent = file.name;
+
+                    const reader = new FileReader();
+                    reader.onload = function (event) {
+                        img.src = event.target.result;
+                    };
+                    reader.readAsDataURL(file);
+
+                    card.appendChild(img);
+                    card.appendChild(label);
+                    preview.appendChild(card);
+                });
+            } else {
+                preview.style.display = 'none';
+                if (previewEmpty) previewEmpty.style.display = 'flex';
+            }
+        });
+    }
+
+    function pollTrainingProgress() {
+        fetch('{{ url_for("training_api.training_progress") }}')
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (data) {
+                if (progressBar && progressPercent && progressStatus) {
+                    progressPercent.textContent = data.progress + '%';
+                    progressBar.style.width = data.progress + '%';
+                    progressBar.setAttribute('aria-valuenow', data.progress);
+                    progressBar.textContent = data.progress + '%';
+                    progressStatus.textContent = data.status || 'Processing...';
+
+                    progressBar.classList.remove('bg-success', 'bg-danger');
+                    if (progressAlert) {
+                        progressAlert.classList.add('d-none');
+                        progressAlert.textContent = '';
+                    }
+
+                    if (data.in_progress) {
+                        setTrainingButtonsDisabled(true);
+                        progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+                        setTimeout(pollTrainingProgress, 1500);
+                    } else if (data.result) {
+                        setTrainingButtonsDisabled(false);
+                        progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+                        progressBar.classList.add('bg-success');
+                        setTimeout(function () {
+                            window.location.reload();
+                        }, 1000);
+                    } else if (data.error) {
+                        setTrainingButtonsDisabled(false);
+                        progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+                        progressBar.classList.add('bg-danger');
+                        if (progressAlert) {
+                            progressAlert.classList.remove('d-none');
+                            progressAlert.textContent = data.error;
+                        }
+                    } else if (data.progress > 0 && data.progress < 100) {
+                        setTrainingButtonsDisabled(true);
+                        progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+                        setTimeout(pollTrainingProgress, 1500);
+                    } else {
+                        setTrainingButtonsDisabled(false);
+                    }
+                }
+            })
+            .catch(function (error) {
+                console.error('Training progress poll error:', error);
+                setTimeout(pollTrainingProgress, 3000);
+            });
+    }
+
+    const trainingInProgress =
+        trainingStateData &&
+        trainingStateData.dataset.trainingInProgress === '1';
+
+    if (trainingInProgress) {
+        setTrainingButtonsDisabled(true);
+        setTimeout(pollTrainingProgress, 500);
+    }
+});
+</script>
+{% endblock %}
