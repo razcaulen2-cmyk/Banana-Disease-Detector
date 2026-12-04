@@ -1,14 +1,12 @@
-import base64
 import os
 
 import cv2
-import joblib
 import numpy as np
 import mysql.connector
 import features.hsv_features as hsv_features_module
 from flask import flash, redirect, render_template, request, url_for
 
-from .common import DB_CONFIG, get_cached_model, get_cached_scaler, image_to_base64
+from .common import PROJECT_ROOT, get_cached_model, get_cached_scaler, image_to_base64
 from preprocessing.image_preprocessing import (
     draw_isolated_leaf_preview,
     detect_and_isolate_leaf,
@@ -16,7 +14,9 @@ from preprocessing.image_preprocessing import (
 )
 from preprocessing.segmentation import segment_kmeans
 from . import user_bp
-from utils.dataset_classes import discover_dataset_classes, display_class_name
+from utils.dataset_classes import discover_dataset_classes
+from settings import get_database_config
+from model.inference import load_stage_models, predict_with_stage_models
 
 GUEST_USER_ID = 1
 
@@ -168,20 +168,14 @@ def user_classify():
     veg_feats = hsv_features_module.extract_vegetation_indices(seg)
     healthy_index_flag = veg_feats[0] > 0.05 and veg_feats[2] > 0.05
 
-    feats_1d = hsv_features_module.extract_features_by_groups(
-        seg,
-        hsv_features_module.ALL_GROUPS,
+    grouped_features = hsv_features_module.extract_svm_feature_groups(pre, seg)
+    feats_1d = hsv_features_module.combine_feature_groups(
+        grouped_features,
+        hsv_features_module.SVM_PRODUCTION_GROUPS,
     )
     features = np.array(feats_1d, dtype=np.float32).reshape(1, -1)
 
     class_names = discover_dataset_classes(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'dataset'))
-    model_classes = getattr(model, 'classes_', np.arange(len(class_names)))
-    label_map = {
-        int(label): display_class_name(class_names[int(label)])
-        for label in model_classes
-        if int(label) < len(class_names)
-    }
-
     expected_features = None
     if hasattr(scaler, 'n_features_in_'):
         expected_features = scaler.n_features_in_
@@ -202,63 +196,22 @@ def user_classify():
             history=history,
         )
 
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    raw_prediction, confidence, raw_prediction_label, top_probs = _predict_with_stage_models(
+    stage_models = load_stage_models(PROJECT_ROOT)
+    prediction_result = predict_with_stage_models(
         features,
         class_names,
         model,
         scaler,
-        project_root,
+        stage_models,
     )
-    prediction = raw_prediction
-    healthy_override_reason = None
-
-    if hasattr(model, 'predict_proba'):
-        features_scaled = scaler.transform(features)
-        proba = model.predict_proba(features_scaled)[0]
-        class_probs = {
-            label_map[int(label)]: float(probability * 100.0)
-            for label, probability in zip(model_classes, proba)
-            if int(label) in label_map
-        }
-        healthy_prob = class_probs.get('Healthy', 0.0)
-        top_probs = sorted(class_probs.items(), key=lambda x: x[1], reverse=True)
-
-        top_label, top_conf = top_probs[0]
-        second_label, second_conf = top_probs[1]
-        confidence = float(top_conf)
-
-        strong_ndvi = veg_feats[0] > 0.18
-        strong_gndvi = veg_feats[2] > 0.18
-        strong_exg = veg_feats[8] > 0.05
-        strong_healthy_prob = healthy_prob > 35.0
-        healthy_evidence = (
-            int(strong_ndvi)
-            + int(strong_gndvi)
-            + int(strong_exg)
-            + int(strong_healthy_prob)
-        )
-
-        if top_conf < 70.0:
-            prediction = 'Uncertain'
-        else:
-            prediction = top_label
-
-        if 'Healthy' in class_probs and prediction not in ['Healthy', 'Uncertain'] and healthy_evidence >= 3:
-            prediction = 'Healthy'
-            confidence = max(confidence, healthy_prob)
-            healthy_override_reason = 'strong vegetation signal'
-
-    raw_prediction = raw_prediction_label
 
     result = {
-        'prediction': prediction,
-        'confidence': confidence,
+        'prediction': prediction_result['label'],
+        'confidence': prediction_result['confidence'],
         'features_count': len(feats_1d),
-        'top_probs': top_probs,
+        'top_probs': prediction_result['top_probs'],
         'healthy_index_flag': healthy_index_flag,
-        'raw_prediction': raw_prediction,
-        'healthy_override_reason': healthy_override_reason,
+        'raw_prediction': prediction_result['raw_prediction'],
     }
 
     processing_images = {
@@ -268,7 +221,7 @@ def user_classify():
         'segmented': image_to_base64(seg),
     }
 
-    conn = mysql.connector.connect(**DB_CONFIG)
+    conn = mysql.connector.connect(**get_database_config())
     cursor = conn.cursor()
     cursor.execute(
         'INSERT INTO classifications (user_id, prediction, confidence, image_data) VALUES (%s, %s, %s, %s)',
@@ -307,7 +260,7 @@ def user_classify():
 
 
 def get_history():
-    conn = mysql.connector.connect(**DB_CONFIG)
+    conn = mysql.connector.connect(**get_database_config())
     cursor = conn.cursor(dictionary=True)
     cursor.execute(
         'SELECT * FROM classifications WHERE user_id = %s ORDER BY created_at DESC LIMIT 5',

@@ -1,113 +1,100 @@
 #!/usr/bin/env python
-"""Test the newly trained model to verify accuracy"""
+"""Evaluate the trained model on the duplicate-safe holdout."""
 
-import sys
 import os
-PROJECT_ROOT = os.path.abspath(os.path.dirname(__file__))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
 
 import cv2
-import numpy as np
 import joblib
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix, classification_report
-from features.hsv_features import extract_grouped_features
-from model.train_model import ABLATION_CONFIGS
+import numpy as np
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
+
+from features.hsv_features import SVM_PRODUCTION_GROUPS, combine_feature_groups
+from model.inference import load_stage_models, predict_with_stage_models
+from model.train_model import (
+    collect_original_image_paths,
+    process_image_to_grouped_features,
+    split_original_samples,
+)
 from utils.dataset_classes import discover_dataset_classes
 
-print("=" * 70)
-print("TESTING NEWLY TRAINED MODEL")
-print("=" * 70)
 
-# Load model and scaler
-print("\nLoading model and scaler...")
-model = joblib.load("model/svm_banana_model.pkl")
-scaler = joblib.load("model/scaler.pkl")
-print("✓ Model and scaler loaded")
+MODEL_PATH = os.path.join("model", "svm_banana_model.pkl")
+SCALER_PATH = os.path.join("model", "scaler.pkl")
+DATASET_PATH = os.path.join("data", "dataset")
 
-# Discover classes
-dataset_path = "data/dataset"
-class_names = sorted(discover_dataset_classes(dataset_path))
-print(f"\nClasses found: {class_names}")
 
-# Load test images manually
-print("\nLoading test images...")
-y_test = []
-test_images = []
+def main():
+    print("=" * 70)
+    print("TESTING NEWLY TRAINED MODEL")
+    print("=" * 70)
 
-for class_name in class_names:
-    class_path = os.path.join(dataset_path, class_name)
-    if os.path.isdir(class_path):
-        class_idx = class_names.index(class_name)
-        for img_file in os.listdir(class_path):
-            if img_file.lower().endswith(('.jpg', '.jpeg', '.png')):
-                img_path = os.path.join(class_path, img_file)
-                img = cv2.imread(img_path)
-                if img is not None:
-                    test_images.append(img)
-                    y_test.append(class_idx)
+    model = joblib.load(MODEL_PATH)
+    scaler = joblib.load(SCALER_PATH)
+    stage_models = load_stage_models(os.path.abspath("."))
+    class_names = discover_dataset_classes(DATASET_PATH)
+    samples = collect_original_image_paths(DATASET_PATH, logger=lambda _: None)
+    _, test_samples = split_original_samples(samples)
 
-y_test = np.array(y_test, dtype=np.int64)
-print(f"✓ Loaded {len(test_images)} test images")
-print(f"  Class distribution: {np.bincount(y_test)}")
+    X_test = []
+    y_test = []
+    for image_path, label, _ in test_samples:
+        image = cv2.imread(image_path)
+        if image is None:
+            continue
 
-# Extract features
-print("\nExtracting features...")
-grouped_features_list = []
-for idx, img in enumerate(test_images):
-    if idx % 10 == 0:
-        print(f"  [{idx:3d}/{len(test_images)}] Extracting...", end="\r")
-    grouped = extract_grouped_features(img)
-    # Combine features using all_features config
-    feature_list = []
-    for group_name in ABLATION_CONFIGS["all_features"]:
-        if group_name in grouped:
-            if isinstance(grouped[group_name], (list, np.ndarray)):
-                feature_list.extend(grouped[group_name])
-    grouped_features_list.append(feature_list)
+        _, _, grouped_features = process_image_to_grouped_features(image)
+        if grouped_features is None:
+            continue
 
-print(f"  ✓ Extracted features for {len(grouped_features_list)} images")
-print(f"  Feature vector length: {len(grouped_features_list[0])}")
+        X_test.append(combine_feature_groups(grouped_features, SVM_PRODUCTION_GROUPS))
+        y_test.append(label)
 
-# Prepare feature matrix
-X_test = np.array(grouped_features_list, dtype=np.float32)
-print(f"  Feature matrix shape: {X_test.shape}")
+    if not X_test:
+        raise RuntimeError("No usable holdout images were available for evaluation.")
 
-# Scale features
-X_test_scaled = scaler.transform(X_test)
+    X_test = np.asarray(X_test, dtype=np.float32)
+    y_test = np.asarray(y_test, dtype=np.int64)
+    expected_features = getattr(scaler, "n_features_in_", None)
+    if expected_features is not None and X_test.shape[1] != expected_features:
+        raise ValueError(
+            f"Model expects {expected_features} features, but evaluation extracted "
+            f"{X_test.shape[1]}."
+        )
 
-# Make predictions
-print("\nMaking predictions...")
-y_pred = model.predict(X_test_scaled)
+    predictions = np.asarray([
+        predict_with_stage_models(
+            features.reshape(1, -1),
+            class_names,
+            model,
+            scaler,
+            stage_models,
+        )["class_index"]
+        for features in X_test
+    ])
+    print(f"Holdout images: {len(y_test)}")
+    print(f"Feature count: {X_test.shape[1]}")
+    print(f"Accuracy: {accuracy_score(y_test, predictions):.4f}")
+    print(f"Precision: {precision_score(y_test, predictions, average='weighted', zero_division=0):.4f}")
+    print(f"Recall: {recall_score(y_test, predictions, average='weighted', zero_division=0):.4f}")
+    print(f"F1 score: {f1_score(y_test, predictions, average='weighted', zero_division=0):.4f}")
+    print("\nConfusion Matrix:")
+    print(confusion_matrix(y_test, predictions, labels=list(range(len(class_names)))))
+    print("\nClassification Report:")
+    print(classification_report(
+        y_test,
+        predictions,
+        labels=list(range(len(class_names))),
+        target_names=class_names,
+        zero_division=0,
+    ))
 
-# Calculate metrics
-accuracy = accuracy_score(y_test, y_pred)
-precision = precision_score(y_test, y_pred, average='weighted', zero_division=0)
-recall = recall_score(y_test, y_pred, average='weighted', zero_division=0)
-f1 = f1_score(y_test, y_pred, average='weighted', zero_division=0)
 
-print("\n" + "=" * 70)
-print("RESULTS")
-print("=" * 70)
-print(f"\nOverall Metrics:")
-print(f"  Accuracy:  {accuracy:.4f} ({accuracy*100:.2f}%)")
-print(f"  Precision: {precision:.4f}")
-print(f"  Recall:    {recall:.4f}")
-print(f"  F1 Score:  {f1:.4f}")
-
-# Per-class metrics
-print(f"\nPer-class F1 Scores:")
-cm = confusion_matrix(y_test, y_pred)
-for i, class_name in enumerate(class_names):
-    class_f1 = f1_score(y_test, y_pred, labels=[i], average='weighted', zero_division=0)
-    support = np.sum(y_test == i)
-    print(f"  {class_name:15s}: F1={class_f1:.4f} (support={int(support)})")
-
-print(f"\nConfusion Matrix:")
-print(cm)
-
-print(f"\nClassification Report:")
-report = classification_report(y_test, y_pred, target_names=class_names, zero_division=0)
-print(report)
-
-print("=" * 70)
+if __name__ == "__main__":
+    main()

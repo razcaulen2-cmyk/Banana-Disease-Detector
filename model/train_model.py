@@ -2,6 +2,7 @@ import os
 import sys
 import cv2
 import json
+import hashlib
 import joblib
 import random
 import shutil
@@ -11,8 +12,7 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from sklearn.model_selection import train_test_split, RepeatedStratifiedKFold
-from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedGroupKFold
 from sklearn.svm import SVC
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import (
@@ -23,17 +23,45 @@ from sklearn.metrics import (
 )
 
 from features.hsv_features import (
-    extract_grouped_features,
+    ALL_FEATURE_GROUPS,
+    PRODUCTION_GROUPS,
+    SVM_PRODUCTION_GROUPS,
+    extract_svm_feature_groups,
     combine_feature_groups
 )
+from features.scaling import FeatureWeightedScaler
+from features.hsv_features import feature_weights_for_groups
 from preprocessing.image_preprocessing import preprocess_image, detect_and_isolate_leaf
 from preprocessing.segmentation import segment_kmeans
 from utils.feature_visualization import save_all_feature_visuals
-from utils.dataset_classes import discover_dataset_classes, display_class_name
+from utils.dataset_classes import (
+    canonical_class_name,
+    discover_dataset_classes,
+    display_class_name,
+)
 
 
 DEFAULT_DATASET_PATH = "data/dataset"
 RANDOM_STATE = 42
+PRODUCTION_SVM_PARAMETERS = {
+    "kernel": "rbf",
+    "C": 5.0,
+    "gamma": "scale",
+    "class_weight": {
+        0: 1.05,
+        1: 1.10,
+        2: 1.10,
+        3: 1.00,
+        4: 1.15,
+        5: 1.15,
+    },
+}
+STAGE_SVM_PARAMETERS = {
+    "kernel": "rbf",
+    "C": 5.0,
+    "gamma": "scale",
+    "class_weight": "balanced",
+}
 
 ABLATION_CONFIGS = {
     "hsv_histogram_only": ["hsv_hist"],
@@ -42,11 +70,9 @@ ABLATION_CONFIGS = {
     "hsv_lab": ["hsv_stats", "hsv_hist", "lab_stats"],
     "hsv_lesion": ["hsv_stats", "hsv_hist", "lesion_features", "lesion_features_raw", "lesion_geometry"],
     "hsv_lab_lesion": ["hsv_stats", "hsv_hist", "lab_stats", "lesion_features", "lesion_features_raw", "lesion_geometry"],
-    "all_features": [
-        "hsv_stats", "hsv_hist", "lab_stats", "lesion_features", "lesion_features_raw",
-        "lesion_geometry", "glcm", "color_moments", "shape", "vegetation_indices",
-        "enhanced_glcm", "lesion_morphology", "color_ratios"
-    ],
+    "all_features": list(ALL_FEATURE_GROUPS),
+    "production_features": list(PRODUCTION_GROUPS),
+    "svm_production_features": list(SVM_PRODUCTION_GROUPS),
 }
 
 AUGMENTATION_LIMITS = {
@@ -305,6 +331,33 @@ def collect_original_image_paths(dataset_path, logger=print, max_samples_per_cla
     return samples
 
 
+def collect_correction_image_paths(correction_path, class_names):
+    if not os.path.isdir(correction_path):
+        return []
+
+    labels = {class_name: label for label, class_name in enumerate(class_names)}
+    image_extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
+    samples = []
+    for folder_name in sorted(os.listdir(correction_path)):
+        folder_path = os.path.join(correction_path, folder_name)
+        if not os.path.isdir(folder_path):
+            continue
+
+        class_name = canonical_class_name(folder_name)
+        if class_name not in labels:
+            raise ValueError(
+                f"Unknown correction class folder '{folder_name}' in {correction_path}."
+            )
+
+        for filename in sorted(os.listdir(folder_path)):
+            image_path = os.path.join(folder_path, filename)
+            extension = os.path.splitext(filename)[1].lower()
+            if os.path.isfile(image_path) and extension in image_extensions:
+                samples.append((image_path, labels[class_name], class_name))
+
+    return samples
+
+
 def compute_leaf_quality_metrics(isolated_leaf):
     """
     Softer gate than before:
@@ -368,11 +421,29 @@ def process_image_to_grouped_features(img):
 
     img_p = preprocess_image(isolated_leaf)
     seg = segment_kmeans(img_p)
-    grouped = extract_grouped_features(seg)
-    raw_grouped = extract_grouped_features(img_p)
-    grouped["lesion_features_raw"] = raw_grouped["lesion_features"]
-    grouped["lesion_geometry"] = raw_grouped["lesion_geometry"]
+    grouped = extract_svm_feature_groups(img_p, seg)
     return img_p, seg, grouped
+
+
+def split_original_samples(samples, random_state=RANDOM_STATE):
+    labels = np.asarray([sample[1] for sample in samples], dtype=np.int64)
+    content_hashes = []
+    for image_path, _, _ in samples:
+        with open(image_path, "rb") as image_file:
+            content_hashes.append(hashlib.sha256(image_file.read()).hexdigest())
+
+    splitter = StratifiedGroupKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=random_state,
+    )
+    train_indices, test_indices = next(
+        splitter.split(np.zeros(len(samples)), labels, content_hashes)
+    )
+    return (
+        [samples[index] for index in train_indices],
+        [samples[index] for index in test_indices],
+    )
 
 
 def build_split_feature_banks(
@@ -382,25 +453,26 @@ def build_split_feature_banks(
     progress_callback=None,
     progress_start=0.0,
     progress_end=0.60,
-    random_state=RANDOM_STATE
+    random_state=RANDOM_STATE,
+    correction_path=None,
 ):
     random.seed(random_state)
     samples = collect_original_image_paths(dataset_path, logger=logger, random_state=random_state)
-
-    paths = [s[0] for s in samples]
-    y = np.array([s[1] for s in samples], dtype=np.int64)
-
-    unique_classes = np.unique(y)
+    train_samples, test_samples = split_original_samples(samples, random_state)
+    class_names = discover_dataset_classes(dataset_path)
+    unique_classes = np.unique([sample[1] for sample in samples])
     if len(unique_classes) < 2:
         raise ValueError("Need at least two dataset classes.")
-
-    train_paths, test_paths, y_train_orig, y_test_orig = train_test_split(
-        paths,
-        y,
-        test_size=0.2,
-        stratify=y,
-        random_state=random_state
-    )
+    if correction_path is None:
+        correction_path = os.path.join(
+            os.path.dirname(os.path.abspath(dataset_path)),
+            "corrections",
+        )
+    correction_samples = collect_correction_image_paths(correction_path, class_names)
+    if correction_samples:
+        logger(
+            f"Using {len(correction_samples)} labeled correction images in training only."
+        )
 
     train_grouped_bank = []
     y_train = []
@@ -408,17 +480,16 @@ def build_split_feature_banks(
     test_grouped_bank = []
     y_test = []
 
-    total_steps = len(train_paths) + len(test_paths)
+    total_steps = len(train_samples) + len(test_samples)
     processed_steps = 0
 
-    for img_path, label in zip(train_paths, y_train_orig):
+    for img_path, label, class_name in train_samples:
         if progress_callback:
             raw = processed_steps / max(total_steps, 1)
             scaled = progress_start + (raw * (progress_end - progress_start))
             progress_callback("Processing training images...", scaled)
 
         processed_steps += 1
-        class_name = next(sample[2] for sample in samples if sample[0] == img_path)
 
         try:
             img = cv2.imread(img_path)
@@ -461,7 +532,33 @@ def build_split_feature_banks(
             logger(f"Skipped training file {img_path}: {e}")
             continue
 
-    for img_path, label in zip(test_paths, y_test_orig):
+    for img_path, label, class_name in correction_samples:
+        img = cv2.imread(img_path)
+        if img is None:
+            raise ValueError(f"Could not read correction image: {img_path}")
+
+        img_p, seg, grouped = process_image_to_grouped_features(img)
+        if grouped is None:
+            raise ValueError(
+                f"Correction image failed leaf preprocessing: {img_path}"
+            )
+
+        train_grouped_bank.append(grouped)
+        y_train.append(label)
+        base_name = f"correction_{os.path.splitext(os.path.basename(img_path))[0]}"
+        save_training_artifacts(
+            artifact_root=artifact_root,
+            class_name=class_name,
+            base_name=base_name,
+            original_img=img,
+            augmented_img=img,
+            preprocessed_img=img_p,
+            segmented_img=seg,
+            grouped_features=grouped,
+            save_feature_visuals=False,
+        )
+
+    for img_path, label, _ in test_samples:
         if progress_callback:
             raw = processed_steps / max(total_steps, 1)
             scaled = progress_start + (raw * (progress_end - progress_start))
@@ -495,10 +592,11 @@ def build_split_feature_banks(
 
     split_info = {
         "original_total": len(samples),
-        "original_train_count": len(train_paths),
-        "original_test_count": len(test_paths),
+        "original_train_count": len(train_samples),
+        "original_test_count": len(test_samples),
         "augmented_train_count": len(train_grouped_bank),
         "test_count": len(test_grouped_bank),
+        "correction_count": len(correction_samples),
     }
 
     return (
@@ -511,13 +609,28 @@ def build_split_feature_banks(
 
 
 def build_matrix_from_bank(grouped_bank, selected_groups):
+    if not grouped_bank:
+        raise ValueError("Cannot build a feature matrix from an empty feature bank.")
+
+    if selected_groups and all("__" not in group for group in selected_groups):
+        selected_groups = [
+            f"{view}__{group}"
+            for view in ("raw", "kmeans")
+            for group in selected_groups
+            if f"{view}__{group}" in grouped_bank[0]
+        ]
+    if not selected_groups:
+        raise ValueError("No requested feature groups are available.")
+
     X = []
     for grouped in grouped_bank:
         X.append(combine_feature_groups(grouped, selected_groups))
     return np.array(X, dtype=np.float32)
 
 
-def evaluate_repeated_stratified_cv(X, y, class_names, n_splits=5, n_repeats=2):
+def evaluate_repeated_stratified_cv(
+    X, y, class_names, n_splits=5, n_repeats=2, feature_weights=None
+):
     """Evaluate a feature matrix without changing the production SVM."""
     splitter = RepeatedStratifiedKFold(
         n_splits=n_splits, n_repeats=n_repeats, random_state=RANDOM_STATE
@@ -525,7 +638,12 @@ def evaluate_repeated_stratified_cv(X, y, class_names, n_splits=5, n_repeats=2):
     scores = []
     for train_indices, test_indices in splitter.split(X, y):
         _, _, metrics = train_single_variant(
-            X[train_indices], X[test_indices], y[train_indices], y[test_indices], class_names
+            X[train_indices],
+            X[test_indices],
+            y[train_indices],
+            y[test_indices],
+            class_names,
+            feature_weights=feature_weights,
         )
         scores.append({"accuracy": metrics["accuracy"], "f1_score": metrics["f1_score"]})
 
@@ -541,35 +659,44 @@ def evaluate_repeated_stratified_cv(X, y, class_names, n_splits=5, n_repeats=2):
     }
 
 
-def train_single_variant(X_train, X_test, y_train, y_test, class_names):
-    scaler = StandardScaler()
+def train_single_variant(
+    X_train, X_test, y_train, y_test, class_names, feature_weights=None
+):
+    if feature_weights is None:
+        feature_weights = np.ones(X_train.shape[1], dtype=np.float64)
+    scaler = FeatureWeightedScaler(tuple(feature_weights))
     X_train_s = scaler.fit_transform(X_train)
     X_test_s = scaler.transform(X_test)
 
     base = SVC(
-        kernel="rbf",
-        C=10.0,
-        gamma=0.01,
-        probability=True,
-        class_weight="balanced",
         random_state=42,
+        **PRODUCTION_SVM_PARAMETERS,
     )
 
-    clf = CalibratedClassifierCV(base, method="sigmoid", cv=3)
+    clf = CalibratedClassifierCV(
+        estimator=base,
+        method="sigmoid",
+        cv=3,
+        ensemble=False,
+    )
     clf.fit(X_train_s, y_train)
 
     y_pred = clf.predict(X_test_s)
+    metrics = calculate_classification_metrics(y_test, y_pred, class_names)
+    return clf, scaler, metrics
 
+
+def calculate_classification_metrics(y_true, y_pred, class_names):
     precision, recall, f1, _ = precision_recall_fscore_support(
-        y_test,
+        y_true,
         y_pred,
         average="weighted",
         zero_division=0
     )
 
-    class_labels = sorted(np.unique(np.concatenate((y_test, y_pred))))
+    class_labels = sorted(np.unique(np.concatenate((y_true, y_pred))))
     per_class_precision, per_class_recall, per_class_f1, per_class_support = precision_recall_fscore_support(
-        y_test,
+        y_true,
         y_pred,
         average=None,
         labels=class_labels,
@@ -591,13 +718,13 @@ def train_single_variant(X_train, X_test, y_train, y_test, class_names):
                 per_class_f1, per_class_support
             )
         },
-        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "accuracy": float(accuracy_score(y_true, y_pred)),
         "precision": float(precision),
         "recall": float(recall),
         "f1_score": float(f1),
-        "confusion_matrix": confusion_matrix(y_test, y_pred).tolist(),
+        "confusion_matrix": confusion_matrix(y_true, y_pred).tolist(),
         "classification_report": classification_report(
-            y_test,
+            y_true,
             y_pred,
             labels=class_labels,
             target_names=display_names,
@@ -606,10 +733,18 @@ def train_single_variant(X_train, X_test, y_train, y_test, class_names):
         )
     }
 
-    return clf, scaler, metrics
+    return metrics
 
 
-def train_stage_models(X_train, X_test, y_train, y_test, class_names, logger=print):
+def train_stage_models(
+    X_train,
+    X_test,
+    y_train,
+    y_test,
+    class_names,
+    logger=print,
+    feature_weights=None,
+):
     """Train a two-stage pipeline optimized for weak-class separation.
 
     Stage 1: Healthy vs disease gate
@@ -626,17 +761,21 @@ def train_stage_models(X_train, X_test, y_train, y_test, class_names, logger=pri
         logger("Healthy gate cannot be trained because healthy label is missing from train split")
         return None, None, None, None
 
-    gate_scaler = StandardScaler()
+    if feature_weights is None:
+        feature_weights = np.ones(X_train.shape[1], dtype=np.float64)
+    gate_scaler = FeatureWeightedScaler(tuple(feature_weights))
     gate_X_train = gate_scaler.fit_transform(X_train)
     gate_X_test = gate_scaler.transform(X_test)
 
     gate_model = SVC(
-        kernel="rbf",
-        C=10.0,
-        gamma=0.01,
-        probability=True,
-        class_weight="balanced",
         random_state=42,
+        **STAGE_SVM_PARAMETERS,
+    )
+    gate_model = CalibratedClassifierCV(
+        estimator=gate_model,
+        method="sigmoid",
+        cv=3,
+        ensemble=False,
     )
     gate_model.fit(gate_X_train, healthy_train)
     gate_pred = gate_model.predict(gate_X_test)
@@ -653,17 +792,19 @@ def train_stage_models(X_train, X_test, y_train, y_test, class_names, logger=pri
     disease_X_test = X_test[disease_mask_test]
     disease_y_test = y_test[disease_mask_test]
 
-    disease_scaler = StandardScaler()
+    disease_scaler = FeatureWeightedScaler(tuple(feature_weights))
     disease_X_train_s = disease_scaler.fit_transform(disease_X_train)
     disease_X_test_s = disease_scaler.transform(disease_X_test)
 
     disease_model = SVC(
-        kernel="rbf",
-        C=10.0,
-        gamma=0.01,
-        probability=True,
-        class_weight="balanced",
         random_state=42,
+        **STAGE_SVM_PARAMETERS,
+    )
+    disease_model = CalibratedClassifierCV(
+        estimator=disease_model,
+        method="sigmoid",
+        cv=3,
+        ensemble=False,
     )
     disease_model.fit(disease_X_train_s, disease_y_train)
     disease_pred = disease_model.predict(disease_X_test_s)
@@ -671,64 +812,6 @@ def train_stage_models(X_train, X_test, y_train, y_test, class_names, logger=pri
 
     logger(f"Healthy gate accuracy={gate_accuracy:.4f}, disease stage accuracy={disease_accuracy:.4f}")
     return gate_model, gate_scaler, disease_model, disease_scaler
-
-
-def predict_with_stage_models(features, class_names, healthy_gate_model=None, healthy_gate_scaler=None, disease_model=None, disease_scaler=None, fallback_model=None, fallback_scaler=None):
-    """Apply the healthy-vs-disease gate first, then disease-only classifier if needed."""
-    if features is None:
-        if fallback_model is not None and fallback_scaler is not None:
-            return {"label": "Unknown", "confidence": 0.0, "top_probs": [], "raw_prediction": "Unknown"}
-        return {"label": "Unknown", "confidence": 0.0, "top_probs": [], "raw_prediction": "Unknown"}
-
-    if healthy_gate_model is not None and healthy_gate_scaler is not None:
-        scaled = healthy_gate_scaler.transform(features)
-        healthy_prob = healthy_gate_model.predict_proba(scaled)[0]
-        healthy_class_index = np.where(healthy_gate_model.classes_ == 1)[0]
-        healthy_conf = float(healthy_prob[healthy_class_index[0]]) if len(healthy_class_index) else 0.0
-
-        if healthy_conf >= 0.55:
-            return {
-                "label": "Healthy",
-                "confidence": float(healthy_conf * 100.0),
-                "top_probs": [("Healthy", float(healthy_conf * 100.0))],
-                "raw_prediction": "Healthy",
-                "mode": "healthy_gate",
-            }
-
-        if disease_model is not None and disease_scaler is not None:
-            disease_scaled = disease_scaler.transform(features)
-            disease_pred = disease_model.predict(disease_scaled)[0]
-            disease_label = class_names[int(disease_pred)] if int(disease_pred) < len(class_names) else str(disease_pred)
-            disease_conf = 0.0
-            if hasattr(disease_model, "predict_proba"):
-                probs = disease_model.predict_proba(disease_scaled)[0]
-                pred_idx = int(np.argmax(probs))
-                disease_conf = float(probs[pred_idx] * 100.0)
-            return {
-                "label": disease_label,
-                "confidence": disease_conf,
-                "top_probs": [(disease_label, disease_conf)],
-                "raw_prediction": disease_label,
-                "mode": "disease_stage",
-            }
-
-    if fallback_model is not None and fallback_scaler is not None:
-        scaled = fallback_scaler.transform(features)
-        pred = int(fallback_model.predict(scaled)[0])
-        label = class_names[pred] if pred < len(class_names) else str(pred)
-        confidence = 0.0
-        if hasattr(fallback_model, "predict_proba"):
-            probs = fallback_model.predict_proba(scaled)[0]
-            confidence = float(np.max(probs) * 100.0)
-        return {
-            "label": label,
-            "confidence": confidence,
-            "top_probs": [],
-            "raw_prediction": label,
-            "mode": "fallback_single_model",
-        }
-
-    return {"label": "Unknown", "confidence": 0.0, "top_probs": [], "raw_prediction": "Unknown", "mode": "unknown"}
 
 
 def train_production_model(
@@ -785,19 +868,64 @@ def train_production_model(
         raise ValueError("Not enough testing samples after preprocessing.")
 
     if progress_callback:
-        progress_callback("Building all-features matrices...", 0.70)
+        progress_callback("Building production feature matrices...", 0.70)
 
-    X_train = build_matrix_from_bank(train_grouped_bank, ABLATION_CONFIGS["all_features"])
-    X_test = build_matrix_from_bank(test_grouped_bank, ABLATION_CONFIGS["all_features"])
+    X_train = build_matrix_from_bank(train_grouped_bank, ABLATION_CONFIGS["svm_production_features"])
+    X_test = build_matrix_from_bank(test_grouped_bank, ABLATION_CONFIGS["svm_production_features"])
+    feature_weights = feature_weights_for_groups(
+        train_grouped_bank[0],
+        ABLATION_CONFIGS["svm_production_features"],
+    )
 
     if progress_callback:
         progress_callback("Training production model...", 0.82)
 
-    clf, scaler, metrics = train_single_variant(X_train, X_test, y_train, y_test, class_names)
+    clf, scaler, metrics = train_single_variant(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        class_names,
+        feature_weights=feature_weights,
+    )
 
     gate_model, gate_scaler, disease_model, disease_scaler = train_stage_models(
-        X_train, X_test, y_train, y_test, class_names, logger=logger
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        class_names,
+        logger=logger,
+        feature_weights=feature_weights,
     )
+    stage_metrics = None
+    if all(
+        component is not None
+        for component in (gate_model, gate_scaler, disease_model, disease_scaler)
+    ):
+        from model.inference import predict_with_stage_models
+
+        stage_models = {
+            "healthy_gate_model": gate_model,
+            "healthy_gate_scaler": gate_scaler,
+            "disease_model": disease_model,
+            "disease_scaler": disease_scaler,
+        }
+        stage_predictions = [
+            predict_with_stage_models(
+                features.reshape(1, -1),
+                class_names,
+                clf,
+                scaler,
+                stage_models,
+            )["class_index"]
+            for features in X_test
+        ]
+        stage_metrics = calculate_classification_metrics(
+            y_test,
+            np.asarray(stage_predictions, dtype=np.int64),
+            class_names,
+        )
 
     if progress_callback:
         progress_callback("Saving model and scaler...", 0.95)
@@ -815,17 +943,19 @@ def train_production_model(
     if progress_callback:
         progress_callback("Training complete!", 1.0)
 
-    return {
+    deployed_metrics = stage_metrics if stage_metrics is not None else metrics
+    result = {
         "mode": "training",
         "model_path": model_path,
         "scaler_path": scaler_path,
-        "accuracy": metrics["accuracy"],
-        "precision": metrics["precision"],
-        "recall": metrics["recall"],
-        "f1_score": metrics["f1_score"],
-        "confusion_matrix": metrics["confusion_matrix"],
-        "classification_report": metrics["classification_report"],
-        "per_class_metrics": metrics["per_class_metrics"],
+        "accuracy": deployed_metrics["accuracy"],
+        "precision": deployed_metrics["precision"],
+        "recall": deployed_metrics["recall"],
+        "f1_score": deployed_metrics["f1_score"],
+        "confusion_matrix": deployed_metrics["confusion_matrix"],
+        "classification_report": deployed_metrics["classification_report"],
+        "per_class_metrics": deployed_metrics["per_class_metrics"],
+        "multiclass_svm_metrics": metrics,
         "sample_count": int(split_info["augmented_train_count"] + split_info["test_count"]),
         "feature_count": int(X_train.shape[1]),
         "original_total": int(split_info["original_total"]),
@@ -833,10 +963,12 @@ def train_production_model(
         "original_test_count": int(split_info["original_test_count"]),
         "augmented_train_count": int(split_info["augmented_train_count"]),
         "test_count": int(split_info["test_count"]),
+        "correction_count": int(split_info["correction_count"]),
         "artifact_root": artifact_root,
         "class_names": class_names,
         "two_stage_ready": gate_model is not None and disease_model is not None,
     }
+    return result
 
 
 def run_ablation_study(
@@ -898,10 +1030,15 @@ def run_ablation_study(
 
         X_train = build_matrix_from_bank(train_grouped_bank, selected_groups)
         X_test = build_matrix_from_bank(test_grouped_bank, selected_groups)
+        feature_weights = feature_weights_for_groups(
+            train_grouped_bank[0],
+            selected_groups,
+        )
 
         clf, scaler, metrics = train_single_variant(
             X_train, X_test, y_train, y_test,
-            discover_dataset_classes(dataset_path)
+            discover_dataset_classes(dataset_path),
+            feature_weights=feature_weights,
         )
 
         ablation_results[variant_name] = {

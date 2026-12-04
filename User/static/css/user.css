@@ -355,6 +355,11 @@ body {
     color: #285430;
 }
 
+.result-pill.disease {
+    background: #d9eaf0;
+    color: #235563;
+}
+
 .result-pill.panama,
 .history-tag.panama {
     background: #fff0c9;

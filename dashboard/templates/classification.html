@@ -179,7 +179,7 @@
                             {% if result.prediction == 'Healthy' %}result-healthy
                             {% elif result.prediction == 'Moko' %}result-moko
                             {% elif result.prediction == 'Panama' %}result-panama
-                            {% else %}result-uncertain{% endif %}">
+                            {% else %}result-disease{% endif %}">
                             <div class="classification-result-icon">
                                 {% if result.prediction == 'Healthy' %}
                                     <i class="fas fa-leaf"></i>
@@ -188,7 +188,7 @@
                                 {% elif result.prediction == 'Panama' %}
                                     <i class="fas fa-biohazard"></i>
                                 {% else %}
-                                    <i class="fas fa-circle-question"></i>
+                                    <i class="fas fa-leaf"></i>
                                 {% endif %}
                             </div>
                             <div class="classification-result-content">
@@ -251,11 +251,7 @@
                             </div>
                             <div>
                                 <strong>Interpretation:</strong>
-                                {% if result.prediction == 'Uncertain' %}
-                                    The image passed basic leaf detection, but the model confidence was not strong enough for a reliable disease decision. Retake the image with better focus, lighting, and leaf framing.
-                                {% else %}
-                                    The result is only produced after the system confirms a likely banana leaf region and completes preprocessing and segmentation.
-                                {% endif %}
+                                The system selected the displayed label from the extracted banana-leaf features.
                             </div>
                         </div>
                     </div>
@@ -656,8 +652,8 @@
         background: linear-gradient(135deg, #f39c12, #d68910);
     }
 
-    .result-uncertain {
-        background: linear-gradient(135deg, #7f8c8d, #5f6b6d);
+    .result-disease {
+        background: linear-gradient(135deg, #3b7c8c, #2c5e70);
     }
 
     .classification-metric-list {

@@ -4,6 +4,7 @@ import base64
 import cv2
 import numpy as np
 import joblib
+from settings import get_database_config
 from skimage.feature import graycomatrix, graycoprops
 from scipy.fftpack import fft2
 
@@ -16,17 +17,6 @@ if PROJECT_ROOT not in sys.path:
 
 _MODEL_CACHE = None
 _SCALER_CACHE = None
-
-# Database Config
-DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "R@zcaulen123",
-    "database": "SE2_dashboard",
-    "connection_timeout": 5,
-    "autocommit": True
-}
-
 
 # ===================================
 # CACHING & UTILITY FUNCTIONS

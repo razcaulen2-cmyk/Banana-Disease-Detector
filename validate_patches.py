@@ -13,7 +13,7 @@ try:
     # Patch 1: SVM Tuning
     print("\n✓ PATCH 1: SVM Tuning")
     print("  - Check model/train_model.py:train_single_variant()")
-    print("  - Expected: C=10.0, gamma=0.01, probability=True")
+    print("  - Expected: C=5.0, gamma='scale', CalibratedClassifierCV(SVC())")
     
     # Patch 2: Lesion Detection Fix
     print("\n✓ PATCH 2: Lesion Detection Fix")
@@ -30,6 +30,7 @@ try:
     print(f"  - HSV Histogram weight: {GROUP_WEIGHTS.get('hsv_hist', 'N/A')} (boosted from 1.0 to 1.3)")
     print(f"  - Vegetation indices weight: {GROUP_WEIGHTS.get('vegetation_indices', 'N/A')} (boosted from 1.5 to 1.8)")
     print(f"  - Lesion morphology weight: {GROUP_WEIGHTS.get('lesion_morphology', 'N/A')} (new)")
+    print("  - Feature group weights are applied after standardization")
     
     # Patch 4: Class-Specific Augmentation
     print("\n✓ PATCH 4: Class-Specific Augmentation")

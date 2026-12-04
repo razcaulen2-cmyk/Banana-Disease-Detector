@@ -168,7 +168,7 @@ def print_recommendations():
     print("   Actions:")
     print("   • Increase C parameter (1.0 → 5.0) for harder margins")
     print("   • Test kernel: polynomial (degree 3) for non-linear separation")
-    print("   • Experiment with probability=True for confidence scores")
+    print("   • Calibrate SVC decision scores with CalibratedClassifierCV")
     print("   • Consider class_weight='balanced_subsample'")
     
     print("\n4️⃣  FEATURE SELECTION (Priority: MEDIUM)")

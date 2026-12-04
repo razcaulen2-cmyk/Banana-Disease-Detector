@@ -8,8 +8,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import joblib
-import numpy as np
-from model.train_model import train_single_variant, ABLATION_CONFIGS
+from model.train_model import ABLATION_CONFIGS
 from features.hsv_features import GROUP_WEIGHTS, BASELINE_GROUPS
 
 print("=" * 70)
@@ -54,26 +53,33 @@ for feature, (old, new) in changes.items():
     actual = GROUP_WEIGHTS.get(feature)
     status = "✓" if actual == new else "✗"
     print(f"   {status} {feature:25s}: {old} → {new} (actual: {actual})")
+print("   Group weights are applied by the saved scaler after standardization.")
 
 print("\n6. MODEL LOADED:")
 try:
     model = joblib.load("model/svm_banana_model.pkl")
     scaler = joblib.load("model/scaler.pkl")
     
-    # Check if this is a calibrated SVM
-    if hasattr(model, 'base_estimator'):
-        svm = model.base_estimator
+    if hasattr(model, "calibrated_classifiers_"):
+        calibrated = model.calibrated_classifiers_[0]
+        svm = calibrated.estimator
         print(f"   ✓ Model type: CalibratedClassifierCV")
         print(f"   ✓ Base SVM:")
         print(f"       - C: {svm.C}")
         print(f"       - gamma: {svm.gamma}")
         print(f"       - kernel: {svm.kernel}")
-        print(f"       - probability: {svm.probability}")
+        print(
+            "       - probabilities: calibrated by CalibratedClassifierCV "
+            "(SVC internal calibration disabled)"
+        )
+        print(f"       - calibration ensemble: {model.ensemble}")
     else:
         print(f"   ✓ Model type: {type(model).__name__}")
         
     print(f"   ✓ Scaler type: {type(scaler).__name__}")
     print(f"   ✓ Feature scaling fitted")
+    if hasattr(scaler, "feature_weights"):
+        print(f"   ✓ Post-standardization feature weights: {len(scaler.feature_weights)}")
 except Exception as e:
     print(f"   ✗ Error loading model: {e}")
 

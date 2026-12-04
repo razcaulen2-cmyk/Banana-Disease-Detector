@@ -1,6 +1,7 @@
 import os
 import sys
 import threading
+import logging
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
@@ -10,6 +11,7 @@ from flask import Flask, session
 from flask_login import LoginManager, UserMixin
 import mysql.connector
 import bcrypt
+from settings import get_database_config, get_flask_secret_key
 
 from dashboard.routes.api import create_training_api, dataset_api
 
@@ -48,7 +50,13 @@ training_state = {
 training_lock = threading.Lock()
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key-here-change-in-production'
+app.config.update(
+    SECRET_KEY=get_flask_secret_key(),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("BANANA_ENV", "development").lower()
+    == "production",
+)
 app.config['UPLOAD_FOLDER'] = os.path.join(PROJECT_ROOT, 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 64 * 1024 * 1024
 app.register_blueprint(dataset_api)
@@ -73,20 +81,10 @@ def load_user(user_id):
     return User(user_id, session.get('username'))
 
 
-DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "R@zcaulen123",
-    "database": "SE2_dashboard",
-    "connection_timeout": 5,
-    "autocommit": True
-}
-
-
 def authenticate(username, password):
     try:
         print(f"[PERF] Authenticating user: {username}")
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = mysql.connector.connect(**get_database_config())
         cursor = conn.cursor(dictionary=True)
         cursor.execute("SELECT * FROM admins WHERE username=%s", (username,))
         user = cursor.fetchone()
@@ -99,7 +97,10 @@ def authenticate(username, password):
                 return user
         print(f"[PERF] Authentication failed for user {username}")
         return None
+    except RuntimeError:
+        raise
     except mysql.connector.Error as e:
+        logging.exception("Authentication could not be completed: %s", e)
         print(f"[PERF] Database connection error: {e}")
         return None
 

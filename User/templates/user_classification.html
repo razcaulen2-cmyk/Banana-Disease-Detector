@@ -41,7 +41,7 @@
                             <div class="content-card result-card p-4">
                                 <div class="result-card-header mb-3">
                                     <h4>Classification Result</h4>
-                                    <span class="result-pill {% if result and result.prediction == 'Healthy' %}healthy{% elif result and result.prediction == 'Moko' %}moko{% elif result and result.prediction == 'Panama' %}panama{% else %}pending{% endif %}">
+                                    <span class="result-pill {% if result and result.prediction == 'Healthy' %}healthy{% elif result and result.prediction == 'Moko' %}moko{% elif result and result.prediction == 'Panama' %}panama{% elif result %}disease{% else %}pending{% endif %}">
                                         {% if result %}{{ result.prediction }}{% else %}Pending{% endif %}
                                     </span>
                                 </div>

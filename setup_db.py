@@ -1,34 +1,29 @@
 #!/usr/bin/env python
 """Database setup script - create database and admin user"""
 
+import argparse
+
 import mysql.connector
 import bcrypt
+from settings import get_admin_password, get_database_config
 
-# MySQL connection details
-HOST = "localhost"
-USER = "root"
-PASSWORD = "R@zcaulen123"
-DATABASE = "SE2_dashboard"
 
-def setup_database():
+def setup_database(reset_admin_password=False):
     """Create database and admin table if they don't exist"""
     try:
         # Connect to MySQL server (without database)
-        conn = mysql.connector.connect(
-            host=HOST,
-            user=USER,
-            password=PASSWORD
-        )
+        conn = mysql.connector.connect(**get_database_config(include_database=False))
         cursor = conn.cursor()
         
         print("✓ Connected to MySQL server")
         
         # Create database
-        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DATABASE}")
-        print(f"✓ Database '{DATABASE}' ready")
+        database = get_database_config()["database"]
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{database}`")
+        print(f"✓ Database '{database}' ready")
         
         # Select the database
-        cursor.execute(f"USE {DATABASE}")
+        cursor.execute(f"USE `{database}`")
         
         # Create admins table
         cursor.execute("""
@@ -59,15 +54,22 @@ def setup_database():
         cursor.execute("SELECT * FROM admins WHERE username='admin'")
         admin_exists = cursor.fetchone()
         
-        if not admin_exists:
-            # Create admin user with password "password"
-            hashed_password = bcrypt.hashpw("password".encode(), bcrypt.gensalt()).decode()
-            cursor.execute(
-                "INSERT INTO admins (username, password) VALUES (%s, %s)",
-                ("admin", hashed_password)
-            )
+        if not admin_exists or reset_admin_password:
+            admin_password = get_admin_password()
+            hashed_password = bcrypt.hashpw(admin_password.encode(), bcrypt.gensalt()).decode()
+            if admin_exists:
+                cursor.execute(
+                    "UPDATE admins SET password = %s WHERE username = %s",
+                    (hashed_password, "admin")
+                )
+                print("✓ Admin password reset from BANANA_ADMIN_PASSWORD")
+            else:
+                cursor.execute(
+                    "INSERT INTO admins (username, password) VALUES (%s, %s)",
+                    ("admin", hashed_password)
+                )
+                print("✓ Admin user created from BANANA_ADMIN_PASSWORD")
             conn.commit()
-            print("✓ Admin user created (username: admin, password: password)")
         else:
             print("✓ Admin user already exists")
         
@@ -87,12 +89,7 @@ def setup_database():
 def test_connection():
     """Test the database connection"""
     try:
-        conn = mysql.connector.connect(
-            host=HOST,
-            user=USER,
-            password=PASSWORD,
-            database=DATABASE
-        )
+        conn = mysql.connector.connect(**get_database_config())
         cursor = conn.cursor()
         cursor.execute("SELECT COUNT(*) FROM admins")
         count = cursor.fetchone()[0]
@@ -106,8 +103,16 @@ def test_connection():
         return False
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Set up the application database.")
+    parser.add_argument(
+        "--reset-admin-password",
+        action="store_true",
+        help="Reset the existing admin password using BANANA_ADMIN_PASSWORD.",
+    )
+    args = parser.parse_args()
+
     print("🗄️  Database Setup Script\n")
     
-    if setup_database():
+    if setup_database(reset_admin_password=args.reset_admin_password):
         print("\nTesting connection...")
         test_connection()

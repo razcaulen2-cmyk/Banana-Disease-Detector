@@ -2,6 +2,7 @@
 """Run controlled, source-aware experiments without changing the production model."""
 
 import json
+import hashlib
 import os
 import random
 import shutil
@@ -11,16 +12,20 @@ from datetime import datetime
 import cv2
 import numpy as np
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from features.hsv_features import combine_feature_groups, extract_grouped_features
+from features.hsv_features import (
+    combine_feature_groups,
+    extract_grouped_features,
+    feature_weights_for_groups,
+)
+from features.scaling import FeatureWeightedScaler
 from model.train_model import (
     ABLATION_CONFIGS,
     augment_image,
@@ -29,12 +34,13 @@ from model.train_model import (
     detect_and_isolate_leaf,
     preprocess_image,
     segment_kmeans,
+    split_original_samples,
 )
 from utils.dataset_classes import discover_dataset_classes, display_class_name
 
 
 RANDOM_STATE = 42
-BASELINE_GROUPS = ABLATION_CONFIGS["hsv_lab_lesion"]
+BASELINE_GROUPS = ABLATION_CONFIGS["production_features"]
 EXPERIMENT_DIR = os.path.join("model", "experiments")
 
 
@@ -111,8 +117,13 @@ def evaluate_holdout(train_records, test_records, groups, class_names, svm_optio
     y_train = np.asarray([record["label"] for record in train_records])
     y_test = np.asarray([record["label"] for record in test_records])
     model = Pipeline([
-        ("scaler", StandardScaler()),
-        ("svm", SVC(probability=False, random_state=RANDOM_STATE, **svm_options)),
+        (
+            "scaler",
+            FeatureWeightedScaler(
+                tuple(feature_weights_for_groups(train_records[0]["features"], groups))
+            ),
+        ),
+        ("svm", SVC(random_state=RANDOM_STATE, **svm_options)),
     ])
     model.fit(X_train, y_train)
     return metrics(y_test, model.predict(X_test), class_names)
@@ -122,15 +133,26 @@ def source_cv(records, groups, class_names, svm_options, repeats=2):
     original_records = [record for record in records if record["augmentation_index"] == 0]
     X = matrix(original_records, groups)
     y = np.asarray([record["label"] for record in original_records])
+    content_groups = []
+    for record in original_records:
+        with open(record["source"], "rb") as image_file:
+            content_groups.append(hashlib.sha256(image_file.read()).hexdigest())
     scores = []
     for repeat in range(repeats):
-        repeat_splitter = StratifiedKFold(
+        repeat_splitter = StratifiedGroupKFold(
             n_splits=5, shuffle=True, random_state=RANDOM_STATE + repeat
         )
-        for train_indices, test_indices in repeat_splitter.split(X, y):
+        for train_indices, test_indices in repeat_splitter.split(X, y, content_groups):
             model = Pipeline([
-                ("scaler", StandardScaler()),
-                ("svm", SVC(probability=False, random_state=RANDOM_STATE, **svm_options)),
+                (
+                    "scaler",
+                    FeatureWeightedScaler(
+                        tuple(feature_weights_for_groups(
+                            original_records[0]["features"], groups
+                        ))
+                    ),
+                ),
+                ("svm", SVC(random_state=RANDOM_STATE, **svm_options)),
             ])
             model.fit(X[train_indices], y[train_indices])
             fold_metrics = metrics(y[test_indices], model.predict(X[test_indices]), class_names)
@@ -153,10 +175,21 @@ def tune_svm(train_records, groups):
     original_records = [record for record in train_records if record["augmentation_index"] == 0]
     X = matrix(original_records, groups)
     y = np.asarray([record["label"] for record in original_records])
+    content_groups = []
+    for record in original_records:
+        with open(record["source"], "rb") as image_file:
+            content_groups.append(hashlib.sha256(image_file.read()).hexdigest())
     search = GridSearchCV(
         Pipeline([
-            ("scaler", StandardScaler()),
-            ("svm", SVC(probability=False, random_state=RANDOM_STATE)),
+            (
+                "scaler",
+                FeatureWeightedScaler(
+                    tuple(feature_weights_for_groups(
+                        original_records[0]["features"], groups
+                    ))
+                ),
+            ),
+            ("svm", SVC(random_state=RANDOM_STATE)),
         ]),
         {
             "svm__C": [1, 5, 10, 25, 50],
@@ -165,11 +198,11 @@ def tune_svm(train_records, groups):
             "svm__class_weight": [None, "balanced"],
         },
         scoring="f1_macro",
-        cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE),
+        cv=StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE),
         n_jobs=-1,
         refit=True,
     )
-    search.fit(X, y)
+    search.fit(X, y, groups=content_groups)
     return {
         "best_params": search.best_params_,
         "best_cv_macro_f1": float(search.best_score_),
@@ -182,8 +215,15 @@ def weak_class_report(test_records, groups, class_names, svm_options):
     y_train = np.asarray([record["label"] for record in test_records["train"]])
     y_test = np.asarray([record["label"] for record in test_records["test"]])
     model = Pipeline([
-        ("scaler", StandardScaler()),
-        ("svm", SVC(probability=False, random_state=RANDOM_STATE, **svm_options)),
+        (
+            "scaler",
+            FeatureWeightedScaler(
+                tuple(feature_weights_for_groups(
+                    test_records["train"][0]["features"], groups
+                ))
+            ),
+        ),
+        ("svm", SVC(random_state=RANDOM_STATE, **svm_options)),
     ])
     model.fit(X_train, y_train)
     predictions = model.predict(X_test)
@@ -226,20 +266,15 @@ def main():
     archived = archive_current_results()
     dataset_path = "data/dataset"
     class_names = discover_dataset_classes(dataset_path)
-    paths = collect_original_image_paths(dataset_path, random_state=RANDOM_STATE)
-    train_paths, test_paths = train_test_split(
-        paths,
-        test_size=0.2,
-        stratify=[sample[1] for sample in paths],
-        random_state=RANDOM_STATE,
-    )
+    samples = collect_original_image_paths(dataset_path, random_state=RANDOM_STATE)
+    train_samples, test_samples = split_original_samples(samples, RANDOM_STATE)
 
     print("Building source-aware feature banks...")
     results = {
         "random_state": RANDOM_STATE,
         "class_names": class_names,
-        "original_train_count": len(train_paths),
-        "original_test_count": len(test_paths),
+        "original_train_count": len(train_samples),
+        "original_test_count": len(test_samples),
         "archived_results": archived,
         "baseline_groups": BASELINE_GROUPS,
         "segmentation_comparison": {},
@@ -251,9 +286,8 @@ def main():
     for mode_name, use_kmeans in (("kmeans", True), ("no_segmentation", False)):
         print(f"  Extracting {mode_name}...")
         banks[mode_name] = {
-            # The production JSON remains the augmented baseline; controlled CV uses originals.
-            "train": build_records(train_paths, use_kmeans, augment_training=False),
-            "test": build_records(test_paths, use_kmeans, augment_training=False),
+            "train": build_records(train_samples, use_kmeans, augment_training=False),
+            "test": build_records(test_samples, use_kmeans, augment_training=False),
         }
         baseline_options = {"kernel": "rbf", "C": 10.0, "gamma": 0.01, "class_weight": "balanced"}
         results["segmentation_comparison"][mode_name] = {
@@ -262,7 +296,7 @@ def main():
             "holdout": evaluate_holdout(
                 banks[mode_name]["train"], banks[mode_name]["test"], BASELINE_GROUPS, class_names, baseline_options
             ),
-            "source_cv": source_cv(banks[mode_name]["train"] + banks[mode_name]["test"], BASELINE_GROUPS, class_names, baseline_options),
+            "source_cv": source_cv(            banks[mode_name]["train"], BASELINE_GROUPS, class_names, baseline_options),
         }
 
     selected_mode = max(
@@ -275,8 +309,8 @@ def main():
     for class_weight in (None, "balanced"):
         options = dict(baseline_options)
         options["class_weight"] = class_weight
-        results["class_weight_comparison"][str(class_weight)] = evaluate_holdout(
-            selected_bank["train"], selected_bank["test"], BASELINE_GROUPS, class_names, options
+        results["class_weight_comparison"][str(class_weight)] = source_cv(
+            selected_bank["train"], BASELINE_GROUPS, class_names, options
         )
 
     print("Tuning SVM on original training images...")
@@ -286,31 +320,39 @@ def main():
         key.replace("svm__", ""): value
         for key, value in best_params.items()
     }
-    results["tuned_holdout"] = evaluate_holdout(
-        selected_bank["train"], selected_bank["test"], BASELINE_GROUPS, class_names, best_options
-    )
-    results["weak_class_inspection"] = weak_class_report(
-        {"train": selected_bank["train"], "test": selected_bank["test"]},
-        BASELINE_GROUPS,
-        class_names,
-        best_options,
-    )
-
     candidate_groups = {
-        name: groups for name, groups in ABLATION_CONFIGS.items()
-        if name != "all_features"
+        name: groups
+        for name, groups in ABLATION_CONFIGS.items()
+        if name != "svm_production_features"
     }
-    candidate_groups["baseline_hsv_lab_lesion"] = BASELINE_GROUPS
+    candidate_groups["baseline_production"] = BASELINE_GROUPS
     for name, groups in candidate_groups.items():
         results["feature_selection"][name] = {
             "feature_count": int(matrix(selected_bank["train"], groups).shape[1]),
-            "holdout": evaluate_holdout(
-                selected_bank["train"], selected_bank["test"], groups, class_names, best_options
-            ),
             "source_cv": source_cv(
-                selected_bank["train"] + selected_bank["test"], groups, class_names, best_options
+                selected_bank["train"], groups, class_names, best_options
             ),
         }
+
+    selected_features = max(
+        results["feature_selection"],
+        key=lambda name: results["feature_selection"][name]["source_cv"]["macro_f1_mean"],
+    )
+    selected_groups = candidate_groups[selected_features]
+    results["selected_feature_config"] = selected_features
+    results["selected_holdout"] = evaluate_holdout(
+        selected_bank["train"],
+        selected_bank["test"],
+        selected_groups,
+        class_names,
+        best_options,
+    )
+    results["weak_class_inspection"] = weak_class_report(
+        {"train": selected_bank["train"], "test": selected_bank["test"]},
+        selected_groups,
+        class_names,
+        best_options,
+    )
 
     output_path = os.path.join(EXPERIMENT_DIR, "controlled_experiment_results.json")
     with open(output_path, "w", encoding="utf-8") as output_file:
@@ -318,9 +360,10 @@ def main():
     print(f"Results saved to {output_path}")
     print(json.dumps({
         "selected_segmentation": selected_mode,
+        "selected_feature_config": selected_features,
         "tuned_parameters": best_params,
-        "tuned_holdout_accuracy": results["tuned_holdout"]["accuracy"],
-        "tuned_holdout_macro_f1": results["tuned_holdout"]["macro_f1"],
+        "selected_holdout_accuracy": results["selected_holdout"]["accuracy"],
+        "selected_holdout_macro_f1": results["selected_holdout"]["macro_f1"],
     }, indent=2))
 
 

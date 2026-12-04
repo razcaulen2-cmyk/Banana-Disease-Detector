@@ -1,62 +1,62 @@
 {
     "mode": "training",
-    "model_path": "C:\\Users\\razca\\Documents\\Programs & Systems\\SE 2 PROJECT\\ZQ SE2\\model\\svm_banana_model.pkl",
-    "scaler_path": "C:\\Users\\razca\\Documents\\Programs & Systems\\SE 2 PROJECT\\ZQ SE2\\model\\scaler.pkl",
-    "accuracy": 0.7333333333333333,
-    "precision": 0.7432239057239056,
-    "recall": 0.7333333333333333,
-    "f1_score": 0.7369103705555449,
+    "model_path": "model\\svm_banana_model.pkl",
+    "scaler_path": "model\\scaler.pkl",
+    "accuracy": 0.8983050847457628,
+    "precision": 0.9099574624998353,
+    "recall": 0.8983050847457628,
+    "f1_score": 0.8957336428475642,
     "confusion_matrix": [
         [
             8,
-            1,
-            1,
+            0,
+            2,
             0,
             0,
             0
         ],
         [
             0,
-            6,
+            10,
             0,
             0,
-            3,
-            1
+            0,
+            0
         ],
         [
             0,
             0,
-            9,
+            11,
             0,
             0,
-            2
+            0
         ],
         [
             0,
             0,
-            1,
+            0,
             8,
             0,
             0
         ],
         [
-            0,
             1,
             0,
             0,
-            7,
-            2
+            0,
+            9,
+            0
         ],
         [
+            0,
             1,
+            0,
             2,
-            1,
             0,
-            0,
-            6
+            7
         ]
     ],
-    "classification_report": "                precision    recall  f1-score   support\n\n       Cordana       0.89      0.80      0.84        10\n       Healthy       0.60      0.60      0.60        10\n          Moko       0.75      0.82      0.78        11\n        Panama       1.00      0.89      0.94         9\nPestalotiopsis       0.70      0.70      0.70        10\n      Sigatoka       0.55      0.60      0.57        10\n\n      accuracy                           0.73        60\n     macro avg       0.75      0.73      0.74        60\n  weighted avg       0.74      0.73      0.74        60\n",
+    "classification_report": "                precision    recall  f1-score   support\n\n       Cordana       0.89      0.80      0.84        10\n       Healthy       0.91      1.00      0.95        10\n          Moko       0.85      1.00      0.92        11\n        Panama       0.80      1.00      0.89         8\nPestalotiopsis       1.00      0.90      0.95        10\n      Sigatoka       1.00      0.70      0.82        10\n\n      accuracy                           0.90        59\n     macro avg       0.91      0.90      0.90        59\n  weighted avg       0.91      0.90      0.90        59\n",
     "per_class_metrics": {
         "0": {
             "class": "Cordana",
@@ -67,48 +67,150 @@
         },
         "1": {
             "class": "Healthy",
-            "precision": 0.6,
-            "recall": 0.6,
-            "f1_score": 0.6,
+            "precision": 0.9090909090909091,
+            "recall": 1.0,
+            "f1_score": 0.9523809523809523,
             "support": 10
         },
         "2": {
             "class": "Moko",
-            "precision": 0.75,
-            "recall": 0.8181818181818182,
-            "f1_score": 0.782608695652174,
+            "precision": 0.8461538461538461,
+            "recall": 1.0,
+            "f1_score": 0.9166666666666666,
             "support": 11
         },
         "3": {
             "class": "Panama",
-            "precision": 1.0,
-            "recall": 0.8888888888888888,
-            "f1_score": 0.9411764705882353,
-            "support": 9
+            "precision": 0.8,
+            "recall": 1.0,
+            "f1_score": 0.8888888888888888,
+            "support": 8
         },
         "4": {
             "class": "Pestalotiopsis",
-            "precision": 0.7,
-            "recall": 0.7,
-            "f1_score": 0.7,
+            "precision": 1.0,
+            "recall": 0.9,
+            "f1_score": 0.9473684210526315,
             "support": 10
         },
         "5": {
             "class": "Sigatoka",
-            "precision": 0.5454545454545454,
-            "recall": 0.6,
-            "f1_score": 0.5714285714285714,
+            "precision": 1.0,
+            "recall": 0.7,
+            "f1_score": 0.8235294117647058,
             "support": 10
         }
     },
-    "sample_count": 2139,
-    "feature_count": 164,
+    "multiclass_svm_metrics": {
+        "per_class_metrics": {
+            "0": {
+                "class": "Cordana",
+                "precision": 0.8888888888888888,
+                "recall": 0.8,
+                "f1_score": 0.8421052631578947,
+                "support": 10
+            },
+            "1": {
+                "class": "Healthy",
+                "precision": 0.9090909090909091,
+                "recall": 1.0,
+                "f1_score": 0.9523809523809523,
+                "support": 10
+            },
+            "2": {
+                "class": "Moko",
+                "precision": 0.7857142857142857,
+                "recall": 1.0,
+                "f1_score": 0.88,
+                "support": 11
+            },
+            "3": {
+                "class": "Panama",
+                "precision": 0.8,
+                "recall": 1.0,
+                "f1_score": 0.8888888888888888,
+                "support": 8
+            },
+            "4": {
+                "class": "Pestalotiopsis",
+                "precision": 1.0,
+                "recall": 0.9,
+                "f1_score": 0.9473684210526315,
+                "support": 10
+            },
+            "5": {
+                "class": "Sigatoka",
+                "precision": 1.0,
+                "recall": 0.6,
+                "f1_score": 0.75,
+                "support": 10
+            }
+        },
+        "accuracy": 0.8813559322033898,
+        "precision": 0.8986890698755106,
+        "recall": 0.8813559322033898,
+        "f1_score": 0.8764348724919644,
+        "confusion_matrix": [
+            [
+                8,
+                0,
+                2,
+                0,
+                0,
+                0
+            ],
+            [
+                0,
+                10,
+                0,
+                0,
+                0,
+                0
+            ],
+            [
+                0,
+                0,
+                11,
+                0,
+                0,
+                0
+            ],
+            [
+                0,
+                0,
+                0,
+                8,
+                0,
+                0
+            ],
+            [
+                1,
+                0,
+                0,
+                0,
+                9,
+                0
+            ],
+            [
+                0,
+                1,
+                1,
+                2,
+                0,
+                6
+            ]
+        ],
+        "classification_report": "                precision    recall  f1-score   support\n\n       Cordana       0.89      0.80      0.84        10\n       Healthy       0.91      1.00      0.95        10\n          Moko       0.79      1.00      0.88        11\n        Panama       0.80      1.00      0.89         8\nPestalotiopsis       1.00      0.90      0.95        10\n      Sigatoka       1.00      0.60      0.75        10\n\n      accuracy                           0.88        59\n     macro avg       0.90      0.88      0.88        59\n  weighted avg       0.90      0.88      0.88        59\n"
+    },
+    "sample_count": 893,
+    "feature_count": 296,
     "original_total": 296,
-    "original_train_count": 236,
-    "original_test_count": 60,
-    "augmented_train_count": 2079,
-    "test_count": 60,
-    "artifact_root": "C:\\Users\\razca\\Documents\\Programs & Systems\\SE 2 PROJECT\\ZQ SE2\\model\\training_artifacts",
+    "original_train_count": 237,
+    "original_test_count": 59,
+    "augmented_train_count": 834,
+    "test_count": 59,
+    "correction_count": 3,
+    "artifact_root": "model\\training_artifacts",
     "class_names": [
         "cordana",
         "healthy",

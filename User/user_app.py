@@ -4,6 +4,7 @@ from flask import Flask, redirect, url_for
 
 from . import user_bp
 from .common import PROJECT_ROOT
+from settings import get_flask_secret_key
 
 app = Flask(
     __name__,
@@ -11,7 +12,13 @@ app = Flask(
     static_folder=os.path.join(PROJECT_ROOT, 'dashboard', 'static'),
     static_url_path='/static'
 )
-app.config['SECRET_KEY'] = 'your-secret-key-here-change-in-production'
+app.config.update(
+    SECRET_KEY=get_flask_secret_key(),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("BANANA_ENV", "development").lower()
+    == "production",
+)
 app.config['UPLOAD_FOLDER'] = os.path.join(PROJECT_ROOT, 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 64 * 1024 * 1024
 

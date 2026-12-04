@@ -2,8 +2,34 @@ import cv2
 import numpy as np
 
 
-BASELINE_GROUPS = ["hsv_stats", "hsv_hist", "lab_stats", "lesion_features", "lesion_features_raw", "glcm", "color_moments", "shape", "vegetation_indices", "enhanced_glcm", "lesion_morphology", "color_ratios"]
-ALL_GROUPS = BASELINE_GROUPS
+ALL_FEATURE_GROUPS = [
+    "hsv_stats",
+    "hsv_hist",
+    "lab_stats",
+    "lesion_features",
+    "lesion_features_raw",
+    "lesion_geometry",
+    "glcm",
+    "color_moments",
+    "shape",
+    "vegetation_indices",
+    "enhanced_glcm",
+    "lesion_morphology",
+    "color_ratios",
+]
+PRODUCTION_GROUPS = [group for group in ALL_FEATURE_GROUPS if group != "shape"]
+RAW_PRODUCTION_GROUPS = [
+    group for group in PRODUCTION_GROUPS if group != "color_ratios"
+]
+KMEANS_PRODUCTION_GROUPS = [
+    group for group in PRODUCTION_GROUPS if group != "lesion_morphology"
+]
+SVM_PRODUCTION_GROUPS = (
+    [f"raw__{group}" for group in RAW_PRODUCTION_GROUPS]
+    + [f"kmeans__{group}" for group in KMEANS_PRODUCTION_GROUPS]
+)
+BASELINE_GROUPS = list(PRODUCTION_GROUPS)
+ALL_GROUPS = list(PRODUCTION_GROUPS)
 
 GROUP_WEIGHTS = {
     "hsv_stats": 1.0,
@@ -636,12 +662,53 @@ def extract_grouped_features(img):
     }
 
 
+def extract_svm_feature_groups(preprocessed_img, kmeans_img):
+    raw_features = extract_grouped_features(preprocessed_img)
+    kmeans_features = extract_grouped_features(kmeans_img)
+    kmeans_features["lesion_features_raw"] = raw_features["lesion_features"]
+    kmeans_features["lesion_geometry"] = raw_features["lesion_geometry"]
+
+    combined = {
+        f"raw__{group}": raw_features[group]
+        for group in RAW_PRODUCTION_GROUPS
+    }
+    combined.update({
+        f"kmeans__{group}": kmeans_features[group]
+        for group in KMEANS_PRODUCTION_GROUPS
+    })
+    return combined
+
+
+def resolve_feature_groups(grouped_features, selected_groups):
+    resolved_groups = list(selected_groups)
+    if resolved_groups and all("__" not in group for group in resolved_groups):
+        resolved_groups = [
+            f"{view}__{group}"
+            for view in ("raw", "kmeans")
+            for group in resolved_groups
+            if f"{view}__{group}" in grouped_features
+        ]
+    missing_groups = [
+        group for group in resolved_groups if group not in grouped_features
+    ]
+    if missing_groups:
+        raise KeyError(f"Feature groups are missing: {', '.join(missing_groups)}")
+    return resolved_groups
+
+
+def feature_weights_for_groups(grouped_features, selected_groups):
+    weights = []
+    for group in resolve_feature_groups(grouped_features, selected_groups):
+        _, separator, base_group = group.partition("__")
+        weight = GROUP_WEIGHTS.get(base_group if separator else group, 1.0)
+        weights.extend([weight] * np.asarray(grouped_features[group]).size)
+    return np.asarray(weights, dtype=np.float64)
+
+
 def combine_feature_groups(grouped_features, selected_groups):
     features = []
-    for group in selected_groups:
+    for group in resolve_feature_groups(grouped_features, selected_groups):
         values = np.array(grouped_features[group], dtype=np.float32)
-        weight = GROUP_WEIGHTS.get(group, 1.0)
-        values = values * weight
         features.extend(values.tolist())
     return features
 
