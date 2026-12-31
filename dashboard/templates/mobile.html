@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}Mobile App - Banana Disease Detection Dashboard{% endblock %}
+
+{% block content %}
+<div class="mobile-app-page">
+    <header class="mobile-app-hero">
+        <div class="mobile-app-hero-copy">
+            <div class="mobile-app-hero-icon" aria-hidden="true">
+                <i class="fas fa-mobile-screen-button"></i>
+            </div>
+            <div>
+                <p class="mobile-app-eyebrow">OFFLINE ANDROID APP</p>
+                <h1>Build for the field</h1>
+                <p>Package the current six-class model into an Android app that works without internet.</p>
+            </div>
+        </div>
+        <span class="mobile-app-offline-badge">
+            <i class="fas fa-wifi" aria-hidden="true"></i>
+            Runs offline
+        </span>
+    </header>
+
+    <div class="mobile-app-grid">
+        <section class="mobile-build-card">
+            <div class="mobile-card-heading">
+                <div>
+                    <p class="mobile-card-kicker">CONFIGURATION</p>
+                    <h2>APK settings</h2>
+                    <p>Choose where to save the installer and what to call it.</p>
+                </div>
+                <span class="mobile-card-heading-icon" aria-hidden="true">
+                    <i class="fas fa-sliders"></i>
+                </span>
+            </div>
+
+            <div class="mobile-privacy-note" role="note">
+                <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                <div>
+                    <strong>Private by design</strong>
+                    <span>The model is bundled in the APK. Leaf photos are analyzed on the phone.</span>
+                </div>
+            </div>
+
+            <form method="post" action="{{ url_for('mobile.index') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="mobile-form-group">
+                    <div class="mobile-label-row">
+                        <label class="form-label" for="output_directory">Save folder</label>
+                        <span><i class="fas fa-desktop" aria-hidden="true"></i> Dashboard computer</span>
+                    </div>
+                    <div class="input-group mobile-path-input">
+                        <span class="input-group-text" aria-hidden="true">
+                            <i class="fas fa-folder"></i>
+                        </span>
+                        <input class="form-control"
+                               id="output_directory"
+                               name="output_directory"
+                               type="text"
+                               maxlength="500"
+                               value="{{ output_directory }}"
+                               autocomplete="off"
+                               required>
+                        <button class="btn mobile-browse-button"
+                                id="browse-output-directory"
+                                type="button"
+                                title="Choose a save folder"
+                                aria-label="Choose a save folder"
+                                data-browse-url="{{ url_for('mobile.browse_output_folder') }}">
+                            <i class="fas fa-folder-open" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <p class="mobile-field-help">
+                        The folder chooser opens on the dashboard computer. Missing folders will be created.
+                    </p>
+                    <div id="folder-picker-status" class="mobile-picker-status" role="status" aria-live="polite"></div>
+                </div>
+
+                <div class="mobile-form-group mobile-filename-group">
+                    <div class="mobile-label-row">
+                        <label class="form-label" for="apk_filename">APK filename</label>
+                        <span><i class="fas fa-file-arrow-down" aria-hidden="true"></i> Installer file</span>
+                    </div>
+                    <div class="input-group mobile-filename-input">
+                        <span class="input-group-text" aria-hidden="true">
+                            <i class="fas fa-file-zipper"></i>
+                        </span>
+                        <input class="form-control"
+                               id="apk_filename"
+                               name="apk_filename"
+                               type="text"
+                               maxlength="120"
+                               pattern="[A-Za-z0-9][A-Za-z0-9 ._-]*\.apk"
+                               value="{{ apk_filename }}"
+                               autocomplete="off"
+                               required>
+                    </div>
+                    <p class="mobile-field-help">
+                        Keep the <code>.apk</code> ending. Existing files are never replaced.
+                    </p>
+                </div>
+
+                <div class="mobile-build-actions">
+                    <p><i class="fas fa-circle-info" aria-hidden="true"></i> You can transfer the APK to your phone after it is ready.</p>
+                    <button class="btn mobile-build-button" type="submit" {% if build_state.in_progress %}disabled{% endif %}>
+                        <i class="fas fa-hammer" aria-hidden="true"></i>
+                        Build APK
+                        <i class="fas fa-arrow-right mobile-build-arrow" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <aside class="mobile-status-card">
+            <div class="mobile-card-heading">
+                <div>
+                    <p class="mobile-card-kicker">BUILD MONITOR</p>
+                    <h2>Build status</h2>
+                </div>
+                <span class="mobile-card-heading-icon" aria-hidden="true">
+                    <i class="fas fa-chart-simple"></i>
+                </span>
+            </div>
+
+            <div class="mobile-status-summary">
+                <span class="mobile-status-icon {% if build_state.in_progress %}is-running{% elif build_state.error %}is-failed{% else %}is-ready{% endif %}" aria-hidden="true">
+                    <i class="fas {% if build_state.in_progress %}fa-spinner fa-spin{% elif build_state.error %}fa-triangle-exclamation{% else %}fa-check{% endif %}"></i>
+                </span>
+                <div>
+                    <span class="mobile-status-label">
+                        {% if build_state.in_progress %}Building{% elif build_state.error %}Build failed{% else %}Ready{% endif %}
+                    </span>
+                    <p id="mobile-build-message" role="status" aria-live="polite">
+                        {{ build_state.status or "Your APK will appear here when the build finishes." }}
+                    </p>
+                </div>
+            </div>
+
+            <div id="mobile-build-status"
+                 class="mobile-progress-wrap"
+                 data-progress-url="{{ url_for('mobile.build_progress') }}"
+                 data-in-progress="{{ 'true' if build_state.in_progress else 'false' }}">
+                <div class="mobile-progress-heading">
+                    <span>Progress</span>
+                    <span id="mobile-build-progress-label">{{ build_state.progress }}%</span>
+                </div>
+                <div class="progress mobile-progress" role="progressbar" aria-label="APK build progress"
+                     aria-valuemin="0" aria-valuemax="100"
+                     aria-valuenow="{{ build_state.progress }}">
+                    <div id="mobile-build-progress" class="progress-bar"
+                         style="width: {{ build_state.progress }}%"></div>
+                </div>
+            </div>
+            {% if build_state.error %}
+            <div class="mobile-build-error" role="alert">
+                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ build_state.error }}</span>
+            </div>
+            {% endif %}
+            {% if apk_available %}
+            <a class="btn mobile-download-button" href="{{ url_for('mobile.download') }}">
+                <i class="fas fa-download" aria-hidden="true"></i>
+                Download APK
+            </a>
+            {% endif %}
+            <div class="mobile-next-steps">
+                <p class="mobile-card-kicker">AFTER THE BUILD</p>
+                <div><span>1</span><p>Download the APK to this computer.</p></div>
+                <div><span>2</span><p>Copy it to an Android phone and install.</p></div>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const status = document.getElementById("mobile-build-status");
+    if (!status) return;
+
+    const browseButton = document.getElementById("browse-output-directory");
+    const outputDirectory = document.getElementById("output_directory");
+    const folderPickerStatus = document.getElementById("folder-picker-status");
+    const buildProgressLabel = document.getElementById("mobile-build-progress-label");
+    browseButton.addEventListener("click", async () => {
+        browseButton.disabled = true;
+        folderPickerStatus.textContent = "Choose a folder on the dashboard computer…";
+        try {
+            const response = await fetch(browseButton.dataset.browseUrl, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Accept": "application/json"
+                },
+                body: new URLSearchParams({
+                    csrf_token: document.querySelector('input[name="csrf_token"]').value
+                })
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || `Folder chooser returned ${response.status}.`);
+            }
+            if (result.cancelled) {
+                folderPickerStatus.textContent = "Folder selection cancelled.";
+            } else {
+                outputDirectory.value = result.path;
+                folderPickerStatus.textContent = `Selected: ${result.path}`;
+            }
+        } catch (error) {
+            folderPickerStatus.textContent = `Could not choose a folder: ${error.message}`;
+        } finally {
+            browseButton.disabled = false;
+        }
+    });
+
+    if (status.dataset.inProgress !== "true") return;
+
+    const message = document.getElementById("mobile-build-message");
+    const bar = document.getElementById("mobile-build-progress");
+    const progress = status.querySelector(".progress");
+    const timer = window.setInterval(async () => {
+        try {
+            const response = await fetch(status.dataset.progressUrl, {
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) throw new Error(`Build status returned ${response.status}.`);
+            const state = await response.json();
+            message.textContent = state.error || state.status;
+            bar.style.width = `${state.progress}%`;
+            buildProgressLabel.textContent = `${state.progress}%`;
+            progress.setAttribute("aria-valuenow", String(state.progress));
+            if (!state.in_progress) {
+                window.clearInterval(timer);
+                window.location.reload();
+            }
+        } catch (error) {
+            message.textContent = `Could not refresh build status: ${error.message}`;
+            window.clearInterval(timer);
+        }
+    }, 2000);
+})();
+</script>
+{% endblock %}

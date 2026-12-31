@@ -32,7 +32,7 @@
                     </li>
 
                     <li class="nav-item dropdown">
-                        <a class="nav-link nav-pill dropdown-toggle {% if request.endpoint in ['train', 'performance', 'classification', 'about'] %}active{% endif %}"
+                        <a class="nav-link nav-pill dropdown-toggle {% if request.endpoint in ['train', 'performance', 'classification', 'about', 'mobile.index'] %}active{% endif %}"
                            href="#"
                            id="pagesDropdown"
                            role="button"
@@ -66,6 +66,15 @@
                                     <div>
                                         <strong>Classification</strong>
                                         <small>Test disease detection</small>
+                                    </div>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item {% if request.endpoint == 'mobile.index' %}active{% endif %}" href="{{ url_for('mobile.index') }}">
+                                    <i class="fas fa-mobile-screen-button"></i>
+                                    <div>
+                                        <strong>Mobile App</strong>
+                                        <small>Build an offline Android APK</small>
                                     </div>
                                 </a>
                             </li>

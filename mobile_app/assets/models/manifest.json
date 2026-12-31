@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "feature_count": 296,
+  "feature_groups": [
+    "raw__hsv_stats",
+    "raw__hsv_hist",
+    "raw__lab_stats",
+    "raw__lesion_features",
+    "raw__lesion_features_raw",
+    "raw__lesion_geometry",
+    "raw__glcm",
+    "raw__color_moments",
+    "raw__vegetation_indices",
+    "raw__enhanced_glcm",
+    "raw__lesion_morphology",
+    "kmeans__hsv_stats",
+    "kmeans__hsv_hist",
+    "kmeans__lab_stats",
+    "kmeans__lesion_features",
+    "kmeans__lesion_features_raw",
+    "kmeans__lesion_geometry",
+    "kmeans__glcm",
+    "kmeans__color_moments",
+    "kmeans__vegetation_indices",
+    "kmeans__enhanced_glcm",
+    "kmeans__color_ratios"
+  ],
+  "class_names": [
+    "cordana",
+    "healthy",
+    "moko",
+    "panama",
+    "pestalotiopsis",
+    "sigatoka"
+  ],
+  "healthy_class_index": 1,
+  "preprocessing": {
+    "input_color": "BGR",
+    "leaf_crop": "largest qualifying banana-leaf contour",
+    "resize": [
+      256,
+      256
+    ],
+    "clahe_clip_limit": 2.0,
+    "clahe_grid": [
+      8,
+      8
+    ],
+    "kmeans_clusters": 4,
+    "kmeans_attempts": 5,
+    "kmeans_max_iterations": 30,
+    "kmeans_epsilon": 1.0
+  },
+  "stages": {
+    "healthy_gate": {
+      "model": "healthy_gate.onnx",
+      "scaler": "healthy_gate_scaler.json",
+      "classes": [
+        0,
+        1
+      ],
+      "label_output": "label",
+      "probability_output": "probabilities"
+    },
+    "disease": {
+      "model": "disease.onnx",
+      "scaler": "disease_scaler.json",
+      "classes": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "label_output": "label",
+      "probability_output": "probabilities"
+    }
+  },
+  "model_sha256": {
+    "healthy_gate": "c4007211f733592b463fc3d6d2435bca824e8ebe6e2cbebc57452e1b20ed69e8",
+    "disease": "12905ade4b21198d5aef20fca9e002f71eb9e0b3d51c963d63c866a4a76abe12"
+  }
+}

@@ -23,6 +23,7 @@ from dashboard.services.presentation import (
 )
 from dashboard.routes.auth import create_auth_blueprint
 from dashboard.routes.home import create_home_blueprint
+from dashboard.routes.mobile import mobile
 from dashboard.routes.performance import create_performance_blueprint
 from dashboard.routes.training import create_training_blueprint
 from dashboard.services.model import (
@@ -107,6 +108,7 @@ def authenticate(username, password):
 
 app.register_blueprint(create_auth_blueprint(User, authenticate))
 
+app.register_blueprint(mobile)
 
 
 
